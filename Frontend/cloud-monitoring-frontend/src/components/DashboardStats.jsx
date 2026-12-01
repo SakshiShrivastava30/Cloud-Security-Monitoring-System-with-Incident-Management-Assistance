@@ -1,10 +1,12 @@
 
 import { useEffect, useState } from "react";
+import { useDashboardSummary } from "../hooks/useDashboardSummary";
 
 const API =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
 
-function DashboardStats({ incidents = [], onOpenModule }) {
+function DashboardStats({ onOpenModule }) {
+  const { summary } = useDashboardSummary(24);
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -65,10 +67,7 @@ function DashboardStats({ incidents = [], onOpenModule }) {
       Number(asset.riskScore) >= 85
   ).length;
 
-  const openIncidents = incidents.filter(
-    (incident) =>
-      String(incident.status).toLowerCase() !== "resolved"
-  ).length;
+  const openIncidents = summary ? summary.incidents.open : "...";
 
   const metrics = [
     {
@@ -83,7 +82,9 @@ function DashboardStats({ incidents = [], onOpenModule }) {
       icon: "⚠",
       label: "Open Incidents",
       value: openIncidents,
-      detail: "From connected incident data",
+      detail: summary
+        ? `${summary.alerts.open} open alerts`
+        : "Loading from database",
       color: "#ff4c4c",
       module: "Incident Management",
     },

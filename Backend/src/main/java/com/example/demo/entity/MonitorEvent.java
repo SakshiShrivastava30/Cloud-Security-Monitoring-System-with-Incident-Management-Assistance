@@ -8,7 +8,12 @@ import lombok.Setter;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "monitor_events")
+@Table(
+        name = "monitor_events",
+        // Speeds up "newest first" lists and dashboard time charts.
+        // Created automatically with ddl-auto=update; existing rows are untouched.
+        indexes = @Index(name = "idx_monitor_events_event_time", columnList = "event_time")
+)
 @Getter
 @Setter
 public class MonitorEvent {

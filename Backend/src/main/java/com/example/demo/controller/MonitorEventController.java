@@ -2,19 +2,24 @@
 package com.example.demo.controller;
 
 import com.example.demo.entity.MonitorEvent;
+import com.example.demo.event.MonitorEventsSavedEvent;
 import com.example.demo.repository.MonitorEventRepository;
 import com.example.demo.service.AlertService;
+import com.example.demo.service.MonitorEventStreamService;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -32,16 +37,22 @@ public class MonitorEventController {
 
     private final MonitorEventRepository eventRepository;
     private final AlertService alertService;
+    private final MonitorEventStreamService streamService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${monitor.agent.api-key:}")
     private String configuredApiKey;
 
     public MonitorEventController(
             MonitorEventRepository eventRepository,
-            AlertService alertService) {
+            AlertService alertService,
+            MonitorEventStreamService streamService,
+            ApplicationEventPublisher eventPublisher) {
 
         this.eventRepository = eventRepository;
         this.alertService = alertService;
+        this.streamService = streamService;
+        this.eventPublisher = eventPublisher;
     }
 
     // ================= PYTHON AGENT: RECEIVE EVENTS =================
@@ -178,7 +189,13 @@ public class MonitorEventController {
             }
         }
 
-        // STEP 3: Return ingestion and alert statistics
+        // STEP 3: Notify live dashboards. Delivered only after this
+        // transaction commits (see MonitorEventStreamService).
+        if (!savedEvents.isEmpty()) {
+            eventPublisher.publishEvent(new MonitorEventsSavedEvent(savedEvents));
+        }
+
+        // STEP 4: Return ingestion and alert statistics
         return ResponseEntity.ok(
                 Map.of(
                         "message",
@@ -230,6 +247,14 @@ public class MonitorEventController {
                         "totalPages", result.getTotalPages()
                 )
         );
+    }
+
+    // ================= DASHBOARD: LIVE EVENT STREAM (SSE) =================
+    // Same access rule as GET /api/monitor/events (JWT with ADMIN/ANALYST/VIEWER).
+
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamEvents() {
+        return streamService.subscribe();
     }
 
     // ================= API KEY VALIDATION =================

@@ -1,76 +1,99 @@
-
 import Panel from "./panel";
+import { useLiveMonitorEvents } from "../hooks/useLiveMonitorEvents";
 
-const feed = [
-  {
-    color: "red",
-    title: "Suspicious API activity detected",
-    detail: "From IP 192.168.1.45",
-    time: "2 min ago",
-  },
-  {
-    color: "orange",
-    title: "Unauthorized access attempt",
-    detail: "on AWS EC2 instance",
-    time: "5 min ago",
-  },
-  {
-    color: "red",
-    title: "High severity vulnerability found",
-    detail: "in payment-service",
-    time: "12 min ago",
-  },
-  {
-    color: "green",
-    title: "New user login",
-    detail: "User account activity",
-    time: "18 min ago",
-  },
-  {
-    color: "orange",
-    title: "Compliance policy violated",
-    detail: "Data encryption disabled",
-    time: "25 min ago",
-  },
-];
+const STATUS_LABEL = {
+  live: { text: "● Live", color: "#00dfaa" },
+  connecting: { text: "● Connecting…", color: "#ff8b19" },
+  offline: { text: "● Offline – retrying", color: "#ff303c" },
+  unauthorized: { text: "● Login expired", color: "#ff303c" },
+};
+
+function severityColor(severity) {
+  switch ((severity || "").toLowerCase()) {
+    case "critical":
+    case "high":
+      return "#ff303c";
+    case "medium":
+      return "#ff8b19";
+    case "low":
+      return "#f5d547";
+    default:
+      return "#00dfaa";
+  }
+}
+
+function eventTitle(event) {
+  const type = (event.eventType || "event").replace(/_/g, " ");
+  return `${type.charAt(0).toUpperCase()}${type.slice(1)}`;
+}
+
+function eventDetail(event) {
+  return (
+    event.filePath ||
+    event.domain ||
+    event.destinationIp ||
+    event.sourceIp ||
+    event.username ||
+    event.source ||
+    ""
+  );
+}
+
+function timeAgo(value) {
+  if (!value) return "";
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(value)) / 1000));
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  return new Date(value).toLocaleDateString();
+}
 
 function SecurityFeed({ onOpenModule }) {
+  const { events, status } = useLiveMonitorEvents(8);
+  const badge = STATUS_LABEL[status] || STATUS_LABEL.connecting;
+
   return (
     <Panel
       title="Live Security Feed"
       action="View All"
-      onAction={() =>
-        onOpenModule("System Activity Monitoring")
-      }
+      onAction={() => onOpenModule("System Activity Monitoring")}
       className="cm-feed-panel"
     >
+      <small style={{ color: badge.color, display: "block", marginBottom: 6 }}>
+        {badge.text}
+      </small>
+
       <div className="cm-feed-list">
-        {feed.map((item) => {
-          const dotColor =
-            item.color === "red"
-              ? "#ff303c"
-              : item.color === "orange"
-              ? "#ff8b19"
-              : "#00dfaa";
+        {events.length === 0 && (
+          <div className="cm-feed-item">
+            <span />
+            <div>
+              <p>No monitoring events yet</p>
+              <small>Start the monitor and sync to see live activity.</small>
+            </div>
+            <span />
+          </div>
+        )}
+
+        {events.map((event) => {
+          const dotColor = severityColor(event.severity);
 
           return (
-            <div className="cm-feed-item" key={item.title}>
+            <div className="cm-feed-item" key={event.id}>
               <span
                 className="cm-feed-dot"
-                style={{
-                  background: dotColor,
-                  color: dotColor,
-                }}
+                style={{ background: dotColor, color: dotColor }}
               />
 
               <div>
-                <p>{item.title}</p>
-                <small>{item.detail}</small>
+                <p>{eventTitle(event)}</p>
+                <small title={eventDetail(event)} style={{ wordBreak: "break-all" }}>
+                  {event.eventCategory}
+                  {eventDetail(event) ? ` · ${eventDetail(event)}` : ""}
+                </small>
               </div>
 
-              <span className="cm-feed-time">
-                {item.time}
-              </span>
+              <span className="cm-feed-time">{timeAgo(event.timestamp)}</span>
             </div>
           );
         })}

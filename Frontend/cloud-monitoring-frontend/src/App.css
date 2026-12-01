@@ -1190,3 +1190,11 @@
     height: 35px;
   }
 }
+
+/* Shown while dashboard data loads or when it can't be loaded */
+.cm-chart-empty {
+  color: #91a9c4;
+  font-size: 12px;
+  padding: 40px 0;
+  text-align: center;
+}

@@ -106,6 +106,15 @@ export const securityApi = {
     }),
 
   
+  // DASHBOARD (real counts from PostgreSQL)
+
+  getDashboardSummary: (hours = 24, options = {}) =>
+    apiRequest(`/api/dashboard/summary?hours=${hours}`, {
+      method: "GET",
+      ...options,
+    }),
+
+
   // HONEYPOT / MONITORING EVENTS
   
 
