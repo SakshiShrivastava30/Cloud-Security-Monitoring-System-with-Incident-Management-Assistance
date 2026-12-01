@@ -1,113 +1,114 @@
-
 import Panel from "./panel";
 import SecurityFeed from "./SecurityFeed";
+import { useDashboardSummary } from "../hooks/useDashboardSummary";
 
-function MiniChart() {
-  const series = [
-    {
-      color: "#ff4149",
-      points:
-        "0,112 25,105 50,100 75,88 100,83 125,67 150,80 175,91 200,72 225,50 250,12 275,2 300,24 325,48 350,39 375,53 400,70 425,76 450,66 475,78 500,91 525,82 550,93",
-    },
-    {
-      color: "#ffbd13",
-      points:
-        "0,124 25,121 50,117 75,112 100,114 125,106 150,119 175,114 200,102 225,106 250,96 275,100 300,111 325,119 350,113 375,115 400,108 425,114 450,120 475,114 500,118 525,111 550,117",
-    },
-    {
-      color: "#129bff",
-      points:
-        "0,142 25,139 50,142 75,136 100,141 125,134 150,140 175,138 200,144 225,135 250,125 275,130 300,139 325,143 350,135 375,141 400,136 425,142 450,140 475,145 500,138 525,142 550,138",
-    },
-  ];
+// Monitor event severities (the Python agent uses these four levels)
+const EVENT_SERIES = [
+  { key: "high", label: "High", color: "#ff4149" },
+  { key: "medium", label: "Medium", color: "#ff8a00" },
+  { key: "low", label: "Low", color: "#ffd21a" },
+  { key: "informational", label: "Info", color: "#168dff" },
+];
+
+const ALERT_SEVERITIES = [
+  { key: "CRITICAL", label: "Critical", color: "#ff343c" },
+  { key: "HIGH", label: "High", color: "#ff8a00" },
+  { key: "MEDIUM", label: "Medium", color: "#ffd21a" },
+  { key: "LOW", label: "Low", color: "#168dff" },
+];
+
+const WIDTH = 550;
+const TOP = 15;
+const BOTTOM = 170;
+
+function ActivityChart({ activity }) {
+  if (!activity?.length) {
+    return <p className="cm-chart-empty">Loading activity…</p>;
+  }
+
+  const max = Math.max(
+    1,
+    ...activity.flatMap((point) => EVENT_SERIES.map((s) => point[s.key] || 0))
+  );
+  const step = activity.length > 1 ? WIDTH / (activity.length - 1) : WIDTH;
+  const y = (value) => BOTTOM - (value / max) * (BOTTOM - TOP);
 
   return (
-    <svg viewBox="0 0 550 190" className="cm-chart">
-      {[20, 50, 80, 110, 140, 170].map((y) => (
-        <line
-          key={y}
-          x1="0"
-          y1={y}
-          x2="550"
-          y2={y}
-          stroke="#123149"
-          strokeWidth="1"
-        />
+    <svg viewBox="0 0 550 195" className="cm-chart">
+      {[TOP, (TOP + BOTTOM) / 2, BOTTOM].map((lineY) => (
+        <line key={lineY} x1="0" y1={lineY} x2={WIDTH} y2={lineY} stroke="#123149" strokeWidth="1" />
       ))}
 
-      {[0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550].map(
-        (x) => (
-          <line
-            key={x}
-            x1={x}
-            y1="15"
-            x2={x}
-            y2="170"
-            stroke="#102b41"
-            strokeWidth="1"
-          />
-        )
-      )}
+      <text x="2" y={TOP - 3} fill="#91a9c4" fontSize="9">
+        {max.toLocaleString()} events/h
+      </text>
 
-      {series.map((line) => (
+      {EVENT_SERIES.map((series) => (
         <polyline
-          key={line.color}
-          points={line.points}
-          transform="translate(0 18)"
+          key={series.key}
+          points={activity.map((p, i) => `${i * step},${y(p[series.key] || 0)}`).join(" ")}
           fill="none"
-          stroke={line.color}
+          stroke={series.color}
           strokeWidth="2"
           strokeLinejoin="round"
           strokeLinecap="round"
-        />
+        >
+          <title>{series.label}</title>
+        </polyline>
       ))}
 
-      {[
-        "00:00",
-        "04:00",
-        "08:00",
-        "12:00",
-        "16:00",
-        "20:00",
-        "24:00",
-      ].map((time, i) => (
-        <text
-          key={time}
-          x={i * 91}
-          y="187"
-          fill="#91a9c4"
-          fontSize="10"
-        >
-          {time}
-        </text>
-      ))}
+      {activity.map((point, i) =>
+        i % 4 === 0 ? (
+          <text
+            key={point.hour}
+            x={Math.min(i * step, WIDTH - 28)}
+            y="190"
+            fill="#91a9c4"
+            fontSize="10"
+          >
+            {new Date(point.hour).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+          </text>
+        ) : null
+      )}
     </svg>
   );
 }
 
-function SeverityChart() {
-  const legend = [
-    ["#ff343c", "Critical", "4 (14%)"],
-    ["#ff8a00", "High", "8 (29%)"],
-    ["#ffd21a", "Medium", "10 (36%)"],
-    ["#168dff", "Low", "6 (21%)"],
-  ];
+function AlertSeverityChart({ bySeverity }) {
+  const counts = ALERT_SEVERITIES.map((s) => bySeverity?.[s.key] || 0);
+  const total = counts.reduce((a, b) => a + b, 0);
+
+  let start = 0;
+  const stops = ALERT_SEVERITIES.map((s, i) => {
+    const pct = total ? (counts[i] / total) * 100 : 0;
+    const stop = `${s.color} ${start}% ${start + pct}%`;
+    start += pct;
+    return stop;
+  });
 
   return (
     <div className="cm-severity-content">
-      <div className="cm-donut">
+      <div
+        className="cm-donut"
+        style={{
+          background: total ? `conic-gradient(${stops.join(", ")})` : "#123149",
+        }}
+      >
         <div>
-          <strong>28</strong>
-          <span>Total</span>
+          <strong>{bySeverity ? total : "…"}</strong>
+          <span>Open</span>
         </div>
       </div>
 
       <div className="cm-legend">
-        {legend.map(([color, label, value]) => (
-          <div className="cm-legend-row" key={label}>
-            <i style={{ background: color }} />
-            <span>{label}</span>
-            <b>{value}</b>
+        {ALERT_SEVERITIES.map((s, i) => (
+          <div className="cm-legend-row" key={s.key}>
+            <i style={{ background: s.color }} />
+            <span>{s.label}</span>
+            <b>
+              {counts[i]}
+              {total ? ` (${Math.round((counts[i] / total) * 100)}%)` : ""}
+            </b>
           </div>
         ))}
       </div>
@@ -116,41 +117,37 @@ function SeverityChart() {
 }
 
 function DashboardCharts({ onOpenModule }) {
+  const { summary, error } = useDashboardSummary(24);
+
   return (
     <div className="cm-grid-top">
-      {/* Security Threat Activity */}
-      <Panel title="Security Threat Activity">
+      {/* Monitoring events per hour, last 24 h */}
+      <Panel title="Security Event Activity (last 24 h)">
         <div className="cm-chart-legend">
-          <span>
-            <i style={{ background: "#ff4149" }} />
-            Critical
-          </span>
-
-          <span>
-            <i style={{ background: "#ff8a00" }} />
-            High
-          </span>
-
-          <span>
-            <i style={{ background: "#ffd21a" }} />
-            Medium
-          </span>
-
-          <span>
-            <i style={{ background: "#168dff" }} />
-            Low
-          </span>
+          {EVENT_SERIES.map((s) => (
+            <span key={s.key}>
+              <i style={{ background: s.color }} />
+              {s.label}
+            </span>
+          ))}
         </div>
 
-        <MiniChart />
+        {error ? (
+          <p className="cm-chart-empty">Could not load activity: {error}</p>
+        ) : (
+          <ActivityChart activity={summary?.eventActivity} />
+        )}
       </Panel>
 
-      {/* Incidents by Severity */}
-      <Panel title="Incidents by Severity">
-        <SeverityChart />
+      {/* Open alerts from the alert engine */}
+      <Panel
+        title="Open Alerts by Severity"
+        action="View"
+        onAction={() => onOpenModule("Alert Engine")}
+      >
+        <AlertSeverityChart bySeverity={summary?.alerts?.openBySeverity} />
       </Panel>
 
-      {/* Single working Live Security Feed */}
       <SecurityFeed onOpenModule={onOpenModule} />
     </div>
   );

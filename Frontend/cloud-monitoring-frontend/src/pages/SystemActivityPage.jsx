@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { securityApi } from "../services/securityApi";
+import { subscribeToMonitorEvents } from "../services/liveEvents";
 import "./SystemActivityPage.css";
 
 function SystemActivityPage() {
@@ -17,6 +18,8 @@ function SystemActivityPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [liveStatus, setLiveStatus] = useState("connecting");
+  const [reloadKey, setReloadKey] = useState(0);
 
   // =========================
   // FETCH MONITORING EVENTS
@@ -67,6 +70,30 @@ function SystemActivityPage() {
 
     return () => controller.abort();
 
+  }, [page, reloadKey]);
+
+  // =========================
+  // LIVE UPDATES
+  // New events appear at the top of page 1 without reloading.
+  // On other pages only the total is updated, so the page you're reading doesn't jump.
+  // =========================
+
+  useEffect(() => {
+    return subscribeToMonitorEvents({
+      onStatus: setLiveStatus,
+      onReconnect: () => setReloadKey((k) => k + 1),
+      onEvents: (newEvents, count) => {
+        setTotalElements((n) => n + count);
+
+        if (page !== 0) return;
+
+        setEvents((current) => {
+          const seen = new Set(current.map((e) => e.id));
+          const fresh = [...newEvents].reverse().filter((e) => !seen.has(e.id));
+          return [...fresh, ...current].slice(0, 50);
+        });
+      },
+    });
   }, [page]);
 
   // =========================
@@ -164,6 +191,23 @@ function SystemActivityPage() {
 
           <p className="sam-subtitle">
             Monitor system events, processes, files and network activity.
+          </p>
+
+          <p
+            className="sam-subtitle"
+            style={{
+              color:
+                liveStatus === "live"
+                  ? "#00dfaa"
+                  : liveStatus === "connecting"
+                  ? "#ff8b19"
+                  : "#ff303c",
+            }}
+          >
+            {liveStatus === "live" && "● Live: new events appear automatically"}
+            {liveStatus === "connecting" && "● Connecting to live updates…"}
+            {liveStatus === "offline" && "● Live updates offline, retrying…"}
+            {liveStatus === "unauthorized" && "● Login expired, please log in again"}
           </p>
         </div>
       </div>

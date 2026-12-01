@@ -5,6 +5,8 @@ import com.example.demo.filter.JwtAuthenticationFilter;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import jakarta.servlet.DispatcherType;
+
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 
@@ -53,6 +55,10 @@ public class SecurityConfig {
             )
 
             .authorizeHttpRequests(auth -> auth
+
+                // Internal re-dispatches of an already-authorized request
+                // (needed for the live SSE stream to finish cleanly)
+                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
 
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
