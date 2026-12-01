@@ -306,7 +306,8 @@ def event_row(ev: Dict[str, Any]) -> tuple:
         details = json.dumps({"truncated": True, "preview": details[:2000]})
     return (ev["timestamp"], ev["event_category"], ev["event_type"], ev["source"], ev.get("username"),
             ev.get("process_id"), ev.get("parent_process_id"), ev.get("file_path"), ev.get("source_ip"),
-            ev.get("destination_ip"), ev.get("domain"), ev["severity"], details, ev["collection_status"])
+            ev.get("destination_ip"), ev.get("domain"), ev["severity"], details, ev["collection_status"],
+            ev.get("collector"))
 
 
 # --------------------------------------------------------------------------------------
@@ -331,7 +332,8 @@ CREATE TABLE IF NOT EXISTS events (
         CHECK (severity IN ('informational','low','medium','high','unknown')),
     details_json TEXT,
     collection_status TEXT NOT NULL DEFAULT 'collected'
-        CHECK (collection_status IN ('collected','partial','error'))
+        CHECK (collection_status IN ('collected','partial','error')),
+    collector TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(timestamp);
 CREATE INDEX IF NOT EXISTS idx_events_cat_type_ts ON events(event_category, event_type, timestamp);
@@ -380,8 +382,12 @@ def init_db(path: Path) -> None:
         if new:
             conn.execute("PRAGMA auto_vacuum=INCREMENTAL")   # only effective before tables exist
         conn.execute("PRAGMA journal_mode=WAL")
+        existing = {r[1] for r in conn.execute("PRAGMA table_info(events)")}
+        if existing and "collector" not in existing:
+            # Older databases: add the column in place. Existing rows keep NULL; nothing is deleted.
+            conn.execute("ALTER TABLE events ADD COLUMN collector TEXT")
         conn.executescript(SCHEMA)
-        conn.execute("PRAGMA user_version=1")
+        conn.execute("PRAGMA user_version=2")
     finally:
         conn.close()
 
@@ -712,7 +718,7 @@ def set_bookmark(conn: sqlite3.Connection, key: str, value: str) -> None:
 
 INSERT_SQL = ("INSERT INTO events (timestamp, event_category, event_type, source, username, process_id, "
               "parent_process_id, file_path, source_ip, destination_ip, domain, severity, details_json, "
-              "collection_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+              "collection_status, collector) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
 
 
 class DatabaseWriter:
