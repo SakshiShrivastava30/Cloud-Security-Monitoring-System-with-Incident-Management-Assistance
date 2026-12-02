@@ -118,9 +118,21 @@ export const securityApi = {
   // HONEYPOT / MONITORING EVENTS
   
 
-  getMonitoringEvents: (page = 0, size = 50, options = {}) =>
+  // filters: { search, category, severity } -- applied by the backend
+  // across the whole database, not just the current page.
+  getMonitoringEvents: (page = 0, size = 50, options = {}, filters = {}) =>
     apiRequest(
-      `/api/monitor/events?page=${page}&size=${size}`,
+      `/api/monitor/events?page=${page}&size=${size}${
+        filters.search ? `&q=${encodeURIComponent(filters.search)}` : ""
+      }${
+        filters.category && filters.category !== "ALL"
+          ? `&category=${encodeURIComponent(filters.category)}`
+          : ""
+      }${
+        filters.severity && filters.severity !== "ALL"
+          ? `&severity=${encodeURIComponent(filters.severity)}`
+          : ""
+      }${filters.notable ? "&notable=true" : ""}`,
       {
         method: "GET",
         ...options,

@@ -48,8 +48,20 @@ function timeAgo(value) {
   return new Date(value).toLocaleDateString();
 }
 
+// Routine measurements (CPU/RAM per process, disk usage) arrive several times a
+// second and would push real activity out of the feed. They stay in the
+// database and on the System Activity page.
+// Informational churn in the Windows Temp folder (installers, PowerShell, browsers)
+// is hidden too; anything flagged low/medium/high there is still shown.
+const isNotable = (event) => {
+  if (String(event.eventType || "").includes("snapshot")) return false;
+  const inTemp = /\\appdata\\local\\temp\\/i.test(event.filePath || "");
+  const informational = !event.severity || event.severity.toLowerCase() === "informational";
+  return !(inTemp && informational);
+};
+
 function SecurityFeed({ onOpenModule }) {
-  const { events, status } = useLiveMonitorEvents(8);
+  const { events, status } = useLiveMonitorEvents(8, isNotable);
   const badge = STATUS_LABEL[status] || STATUS_LABEL.connecting;
 
   return (

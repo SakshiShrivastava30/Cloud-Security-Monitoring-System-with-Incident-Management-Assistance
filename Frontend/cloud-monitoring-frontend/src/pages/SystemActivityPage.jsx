@@ -18,8 +18,23 @@ function SystemActivityPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const filtersActive =
+    search.trim() !== "" || category !== "ALL" || severity !== "ALL";
   const [liveStatus, setLiveStatus] = useState("connecting");
   const [reloadKey, setReloadKey] = useState(0);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  // Wait until typing pauses before asking the backend to search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = search.trim();
+      setDebouncedSearch((current) => {
+        if (current !== next) setPage(0); // a new search starts from page 1
+        return next;
+      });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // =========================
   // FETCH MONITORING EVENTS
@@ -48,7 +63,8 @@ function SystemActivityPage() {
         const data = await securityApi.getMonitoringEvents(
           page,
           50,
-          { signal: controller.signal }
+          { signal: controller.signal },
+          { search: debouncedSearch, category, severity }
         );
 
         setEvents(data.events || []);
@@ -70,7 +86,7 @@ function SystemActivityPage() {
 
     return () => controller.abort();
 
-  }, [page, reloadKey]);
+  }, [page, reloadKey, debouncedSearch, category, severity]);
 
   // =========================
   // LIVE UPDATES
@@ -83,6 +99,8 @@ function SystemActivityPage() {
       onStatus: setLiveStatus,
       onReconnect: () => setReloadKey((k) => k + 1),
       onEvents: (newEvents, count) => {
+        if (filtersActive) return;  // filtered totals come from the backend
+
         setTotalElements((n) => n + count);
 
         if (page !== 0) return;
@@ -94,7 +112,7 @@ function SystemActivityPage() {
         });
       },
     });
-  }, [page]);
+  }, [page, filtersActive]);
 
   // =========================
   // FILTER EVENTS
@@ -225,9 +243,9 @@ function SystemActivityPage() {
       <div className="sam-stats">
 
         <div className="sam-stat-card">
-          <span>Total Events</span>
+          <span>{filtersActive ? "Matching Events" : "Total Events"}</span>
           <strong>{totalElements.toLocaleString()}</strong>
-          <small>All recorded events</small>
+          <small>{filtersActive ? "Across the whole database" : "All recorded events"}</small>
         </div>
 
         <div className="sam-stat-card">
@@ -256,14 +274,17 @@ function SystemActivityPage() {
 
         <input
           type="text"
-          placeholder="Search event, process, IP, username..."
+          placeholder="Search file name, event, process, IP, username..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
 
         <select
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          onChange={(e) => {
+            setCategory(e.target.value);
+            setPage(0);
+          }}
         >
           <option value="ALL">All Categories</option>
           <option value="SYSTEM">System</option>
@@ -278,7 +299,10 @@ function SystemActivityPage() {
 
         <select
           value={severity}
-          onChange={(e) => setSeverity(e.target.value)}
+          onChange={(e) => {
+            setSeverity(e.target.value);
+            setPage(0);
+          }}
         >
           <option value="ALL">All Severities</option>
           <option value="HIGH">High</option>
@@ -312,6 +336,7 @@ function SystemActivityPage() {
             <thead>
               <tr>
                 <th>Event</th>
+                <th>File / Target</th>
                 <th>Category</th>
                 <th>Severity</th>
                 <th>Username</th>
@@ -328,6 +353,13 @@ function SystemActivityPage() {
 
                   <td>
                     <strong>{event.eventType}</strong>
+                  </td>
+
+                  <td
+                    title={event.filePath || event.domain || event.destinationIp || ""}
+                    style={{ maxWidth: 320, wordBreak: "break-all", fontSize: 12 }}
+                  >
+                    {event.filePath || event.domain || event.destinationIp || "—"}
                   </td>
 
                   <td>
@@ -366,7 +398,7 @@ function SystemActivityPage() {
 
               {filteredEvents.length === 0 && (
                 <tr>
-                  <td colSpan="7" className="sam-empty">
+                  <td colSpan="8" className="sam-empty">
                     No matching events found.
                   </td>
                 </tr>

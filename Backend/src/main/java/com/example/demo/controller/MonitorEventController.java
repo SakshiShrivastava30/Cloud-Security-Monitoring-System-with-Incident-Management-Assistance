@@ -14,6 +14,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -221,7 +222,11 @@ public class MonitorEventController {
     @GetMapping
     public ResponseEntity<?> getEvents(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "50") int size) {
+            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String severity,
+            @RequestParam(defaultValue = "false") boolean notable) {
 
         if (page < 0 || size < 1) {
             return ResponseEntity.badRequest()
@@ -231,6 +236,7 @@ public class MonitorEventController {
         size = Math.min(size, 200);
 
         Page<MonitorEvent> result = eventRepository.findAll(
+                eventFilter(q, category, severity, notable),
                 PageRequest.of(
                         page,
                         size,
@@ -247,6 +253,47 @@ public class MonitorEventController {
                         "totalPages", result.getTotalPages()
                 )
         );
+    }
+
+    // Optional filters for GET /api/monitor/events, applied in PostgreSQL so they
+    // search every stored event, not just one page. Blank values are ignored.
+    // notable=true hides routine noise (same rule as the dashboard feed):
+    // resource snapshots, and informational events in the Windows Temp folder.
+    private static Specification<MonitorEvent> eventFilter(
+            String q, String category, String severity, boolean notable) {
+
+        return (root, query, cb) -> {
+            List<jakarta.persistence.criteria.Predicate> where = new ArrayList<>();
+
+            if (category != null && !category.isBlank()) {
+                where.add(cb.equal(cb.lower(root.get("eventCategory")),
+                        category.trim().toLowerCase()));
+            }
+            if (severity != null && !severity.isBlank()) {
+                where.add(cb.equal(cb.lower(root.get("severity")),
+                        severity.trim().toLowerCase()));
+            }
+            if (q != null && !q.isBlank()) {
+                String text = q.trim().toLowerCase()
+                        .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+                String like = "%" + text + "%";
+                List<jakarta.persistence.criteria.Predicate> any = new ArrayList<>();
+                for (String field : List.of("filePath", "eventType", "eventCategory", "source",
+                        "username", "domain", "sourceIp", "destinationIp", "collector")) {
+                    any.add(cb.like(cb.lower(root.get(field)), like, '\\'));
+                }
+                where.add(cb.or(any.toArray(new jakarta.persistence.criteria.Predicate[0])));
+            }
+            if (notable) {
+                where.add(cb.notLike(cb.lower(root.get("eventType")), "%snapshot%"));
+                where.add(cb.or(
+                        cb.isNull(root.get("filePath")),
+                        cb.notLike(cb.lower(root.get("filePath")), "%\\appdata\\local\\temp\\%", '!'),  // '!' escape: backslashes are literal
+                        cb.notEqual(cb.lower(cb.coalesce(root.get("severity"), "informational")),
+                                "informational")));
+            }
+            return cb.and(where.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
     }
 
     // ================= DASHBOARD: LIVE EVENT STREAM (SSE) =================
