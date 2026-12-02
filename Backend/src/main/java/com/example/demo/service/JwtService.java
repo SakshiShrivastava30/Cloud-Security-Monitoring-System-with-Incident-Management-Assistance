@@ -48,6 +48,11 @@ public class JwtService {
     private final long expirationTime = 1000 * 60 * 60;
 
     public String generateToken(String email, String role) {
+        return generateToken(email, role, null);
+    }
+
+    /** name is the user's display name, shown in the top bar (not used for security). */
+    public String generateToken(String email, String role, String name) {
 
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationTime);
@@ -55,6 +60,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role)
+                .claim("name", name == null || name.isBlank() ? null : name.trim())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(secretKey)

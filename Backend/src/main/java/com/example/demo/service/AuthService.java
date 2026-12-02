@@ -121,7 +121,8 @@ public class AuthService {
 
         return jwtService.generateToken(
                 user.getEmail(),
-                role.trim().toUpperCase(Locale.ROOT)
+                role.trim().toUpperCase(Locale.ROOT),
+                user.getName()
         );
     }
 }

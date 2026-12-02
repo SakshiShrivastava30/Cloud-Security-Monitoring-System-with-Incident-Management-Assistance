@@ -8,7 +8,8 @@ import java.time.OffsetDateTime;
     name = "alerts",
     indexes = {
         @Index(name = "idx_alerts_created_at", columnList = "created_at"),
-        @Index(name = "idx_alerts_status", columnList = "status")
+        @Index(name = "idx_alerts_status", columnList = "status"),
+        @Index(name = "idx_alerts_rule_group", columnList = "rule_code, group_key")
     }
 )
 public class Alert {
@@ -54,6 +55,23 @@ public class Alert {
     private OffsetDateTime acknowledgedAt;
     private OffsetDateTime resolvedAt;
 
+    // ---- Grouping: repeats of the same problem update one open alert ----
+
+    /** What the alert is about (file, user, startup entry...). Same rule + groupKey = same alert. */
+    @Column(name = "group_key", length = 500)
+    private String groupKey;
+
+    /** How many matching events have been seen (null on alerts created before grouping = 1). */
+    private Integer occurrenceCount;
+
+    private OffsetDateTime lastSeenAt;
+
+    private Long lastMonitorEventId;
+
+    /** Why the rule fired, from the agent's findings (e.g. "Why: double_extension... (high)"). */
+    @Column(columnDefinition = "TEXT")
+    private String explanation;
+
     public Alert() {
     }
 
@@ -78,6 +96,21 @@ public class Alert {
     }
 
     // Getters and Setters
+
+    public String getGroupKey() { return groupKey; }
+    public void setGroupKey(String groupKey) { this.groupKey = groupKey; }
+
+    public int getOccurrenceCount() { return occurrenceCount == null ? 1 : occurrenceCount; }
+    public void setOccurrenceCount(Integer occurrenceCount) { this.occurrenceCount = occurrenceCount; }
+
+    public OffsetDateTime getLastSeenAt() { return lastSeenAt != null ? lastSeenAt : eventTimestamp; }
+    public void setLastSeenAt(OffsetDateTime lastSeenAt) { this.lastSeenAt = lastSeenAt; }
+
+    public Long getLastMonitorEventId() { return lastMonitorEventId != null ? lastMonitorEventId : monitorEventId; }
+    public void setLastMonitorEventId(Long lastMonitorEventId) { this.lastMonitorEventId = lastMonitorEventId; }
+
+    public String getExplanation() { return explanation; }
+    public void setExplanation(String explanation) { this.explanation = explanation; }
 
     public Long getId() {
         return id;

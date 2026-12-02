@@ -77,6 +77,20 @@ function getUserRole(token) {
   }
 }
 
+// Display name from the login token ("name" claim), falling back to the email.
+function getUserName(token) {
+  if (!token) return "";
+
+  try {
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const payload = JSON.parse(new TextDecoder().decode(bytes));
+    return payload.name || String(payload.sub || "").split("@")[0];
+  } catch {
+    return "";
+  }
+}
+
 function App() {
   const [token, setToken] = useState(() =>
     sessionStorage.getItem("token")
@@ -154,6 +168,7 @@ function App() {
   return (
     <div className="cm-app">
       <Topbar
+        userName={getUserName(token)}
         search={search}
         setSearch={setSearch}
         role={role}

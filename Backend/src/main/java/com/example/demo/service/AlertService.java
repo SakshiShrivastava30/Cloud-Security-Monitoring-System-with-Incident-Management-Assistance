@@ -45,6 +45,29 @@ public class AlertService {
 
         AlertRuleEngine.AlertRuleMatch rule = match.get();
 
+        // Same problem still open? Count it on the existing alert instead of
+        // creating a new one (e.g. the same suspicious file seen 20 times).
+        if (rule.groupKey() != null) {
+            Optional<Alert> open = alertRepository
+                    .findFirstByRuleCodeAndGroupKeyAndStatusNotOrderByCreatedAtDesc(
+                            rule.ruleCode(), rule.groupKey(), AlertStatus.RESOLVED);
+
+            if (open.isPresent()) {
+                Alert existing = open.get();
+                existing.setOccurrenceCount(existing.getOccurrenceCount() + 1);
+                existing.setLastSeenAt(event.getTimestamp());
+                existing.setLastMonitorEventId(event.getId());
+                if (rule.severity().ordinal() > existing.getSeverity().ordinal()) {
+                    existing.setSeverity(rule.severity());   // escalate, never downgrade
+                }
+                if (rule.explanation() != null) {
+                    existing.setExplanation(rule.explanation());
+                }
+                alertRepository.save(existing);
+                return false;   // no new alert
+            }
+        }
+
         String deduplicationKey =
                 rule.ruleCode() + ":" + event.getId();
 
@@ -69,6 +92,12 @@ public class AlertService {
         alert.setSourceIp(event.getSourceIp());
         alert.setDomain(event.getDomain());
         alert.setEventTimestamp(event.getTimestamp());
+
+        alert.setGroupKey(rule.groupKey());
+        alert.setOccurrenceCount(1);
+        alert.setLastSeenAt(event.getTimestamp());
+        alert.setLastMonitorEventId(event.getId());
+        alert.setExplanation(rule.explanation());
 
         alertRepository.save(alert);
 
