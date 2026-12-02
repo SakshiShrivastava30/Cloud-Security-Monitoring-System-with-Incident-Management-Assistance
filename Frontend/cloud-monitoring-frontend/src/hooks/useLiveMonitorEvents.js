@@ -8,18 +8,24 @@ import { subscribeToMonitorEvents } from "../services/liveEvents";
  *   so nothing missed while offline is lost from view).
  * - Then adds new events pushed by the backend, newest first, without duplicates.
  * - Never keeps more than `limit` events in memory.
+ * - Optional `filter(event)` hides events you don't want to show
+ *   (e.g. routine resource snapshots). Pass a function defined outside the
+ *   component so it doesn't change on every render.
  */
-export function useLiveMonitorEvents(limit = 20) {
+const SHOW_ALL = () => true;
+
+export function useLiveMonitorEvents(limit = 20, filter = SHOW_ALL) {
   const [events, setEvents] = useState([]);
   const [status, setStatus] = useState("connecting");
   const [lastEventAt, setLastEventAt] = useState(null);
   const [receivedCount, setReceivedCount] = useState(0);
   const limitRef = useRef(limit);
+  const filterRef = useRef(filter);
 
   const merge = useCallback((incoming) => {
     setEvents((current) => {
       const byId = new Map();
-      for (const event of [...incoming, ...current]) {
+      for (const event of [...incoming.filter(filterRef.current), ...current]) {
         if (event && !byId.has(event.id)) byId.set(event.id, event);
       }
       return [...byId.values()]
@@ -30,7 +36,14 @@ export function useLiveMonitorEvents(limit = 20) {
 
   const loadLatest = useCallback(async () => {
     try {
-      const data = await securityApi.getMonitoringEvents(0, limitRef.current);
+      // When a filter is used, ask the backend to skip routine noise too,
+      // so the first load isn't empty on a busy machine.
+      const data = await securityApi.getMonitoringEvents(
+        0,
+        Math.max(limitRef.current, 50),
+        {},
+        { notable: filterRef.current !== SHOW_ALL }
+      );
       merge(data.events || []);
     } catch {
       // the stream status already tells the user if the backend is down
