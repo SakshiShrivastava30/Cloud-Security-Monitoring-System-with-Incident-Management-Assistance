@@ -18,4 +18,8 @@ if (-not $env:MONITOR_AGENT_API_KEY) {
     Write-Warning "MONITOR_AGENT_API_KEY is not set. The sync script will get HTTP 401 until it is."
 }
 
+if (-not $env:JWT_SECRET) {
+    Write-Warning "JWT_SECRET is not set. A random key is used, so everyone must log in again after each restart."
+}
+
 .\mvnw.cmd spring-boot:run

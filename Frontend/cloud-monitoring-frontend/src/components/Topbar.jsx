@@ -33,6 +33,7 @@ const searchableModules = [
 ];
 
 export default function Topbar({
+  userName,
   role,
   search,
   setSearch,
@@ -181,11 +182,11 @@ export default function Topbar({
             className="cm-avatar"
             style={{ borderRadius: "50%" }}
           >
-            S
+            {(userName || "?").charAt(0).toUpperCase()}
           </div>
 
           <div>
-            <b>Sakshi</b>
+            <b>{userName || "User"}</b>
             <br />
             <span style={{ color: "#b6cce5" }}>
               {role?.toUpperCase()}

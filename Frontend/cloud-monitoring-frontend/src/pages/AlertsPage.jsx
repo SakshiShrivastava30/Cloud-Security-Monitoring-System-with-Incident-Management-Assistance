@@ -114,6 +114,16 @@ export default function AlertsPage() {
                       <td>
                         <strong>{alert.title}</strong>
                         <small>{alert.description}</small>
+                        {alert.explanation && (
+                          <small style={{ color: "#ffbd13", wordBreak: "break-all" }}>
+                            {alert.explanation}
+                          </small>
+                        )}
+                        {alert.groupKey && (
+                          <small style={{ wordBreak: "break-all" }}>
+                            About: {alert.groupKey.replace(/^[a-z-]+:/, "")}
+                          </small>
+                        )}
                         <small>ID: #{alert.id}</small>
                       </td>
                       <td>{alert.ruleCode}</td>
@@ -128,7 +138,15 @@ export default function AlertsPage() {
                           {alert.status}
                         </span>
                       </td>
-                      <td>{alert.createdAt ? new Date(alert.createdAt).toLocaleString() : "—"}</td>
+                      <td>
+                        {alert.createdAt ? new Date(alert.createdAt).toLocaleString() : "—"}
+                        {alert.occurrenceCount > 1 && (
+                          <small style={{ display: "block", color: "#ff8a00" }}>
+                            Seen {alert.occurrenceCount}× · last{" "}
+                            {alert.lastSeenAt ? new Date(alert.lastSeenAt).toLocaleString() : "—"}
+                          </small>
+                        )}
+                      </td>
                       <td>
                         <div className="action-group">
                           {alert.status === "NEW" && (
