@@ -1,34 +1,133 @@
 
+"""Sync Windows SystemMonitor SQLite events with SentinelCore."""
+
 import json
 import os
+import platform
+import socket
 import sqlite3
-import sys
 import urllib.request
 import urllib.error
+import uuid
 from pathlib import Path
 
-API_URL = "http://localhost:8080/api/monitor/events/batch"
+API_BASE_URL = os.environ.get(
+    "MONITOR_API_BASE_URL", "http://localhost:8080"
+).rstrip("/")
 
-DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "SystemMonitor"
-DB_PATH = DATA_DIR / "system_monitor.db"
+EVENTS_URL = f"{API_BASE_URL}/api/monitor/events/batch"
+ASSET_URL = f"{API_BASE_URL}/api/assets/agent-sync"
+
+DATA_DIR = (
+    Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
+    / "SystemMonitor"
+)
+
+DB_PATH = Path(
+    os.environ.get(
+        "MONITOR_DB_PATH",
+        str(DATA_DIR / "system_monitor.db")
+    )
+)
+
+AGENT_ID_FILE = DATA_DIR / "sentinel_agent_id.txt"
 SYNC_STATE = "monitor_api_last_id"
 BATCH_SIZE = 200
+
+
+def get_agent_id():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    if AGENT_ID_FILE.exists():
+        value = AGENT_ID_FILE.read_text(
+            encoding="utf-8"
+        ).strip()
+
+        if value:
+            return value
+
+    value = str(uuid.uuid4())
+
+    AGENT_ID_FILE.write_text(
+        value,
+        encoding="utf-8"
+    )
+
+    return value
+
+
+def request_json(url, payload, api_key):
+    body = json.dumps(payload).encode("utf-8")
+
+    request = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "X-Agent-Key": api_key
+        },
+        method="POST"
+    )
+
+    with urllib.request.urlopen(
+        request, timeout=30
+    ) as response:
+
+        raw = response.read().decode("utf-8")
+
+        return json.loads(raw) if raw else {}
+
+
+def register_asset(agent_id, api_key):
+    hostname = socket.gethostname()
+
+    try:
+        ip_address = socket.gethostbyname(hostname)
+    except OSError:
+        ip_address = None
+
+    payload = {
+        "agentId": agent_id,
+        "hostname": hostname,
+        "type": "ENDPOINT",
+        "operatingSystem": (
+            f"{platform.system()} {platform.release()}"
+        ),
+        "ipAddress": ip_address
+    }
+
+    result = request_json(
+        ASSET_URL,
+        payload,
+        api_key
+    )
+
+    print(
+        f"Asset registered/updated: "
+        f"{result.get('id', hostname)}"
+    )
 
 
 def sync_events():
     api_key = os.environ.get("MONITOR_AGENT_API_KEY")
 
     if not api_key:
-        print("ERROR: MONITOR_AGENT_API_KEY environment variable is missing.")
-        return
+        raise RuntimeError(
+            "MONITOR_AGENT_API_KEY environment variable is missing."
+        )
 
     if not DB_PATH.exists():
-        print(f"ERROR: SQLite database not found: {DB_PATH}")
-        return
+        raise FileNotFoundError(
+            f"SQLite database not found: {DB_PATH}"
+        )
 
-    conn = sqlite3.connect(str(DB_PATH), timeout=30)
+    agent_id = get_agent_id()
 
-    try:
+    # Register/update this Windows computer first.
+    register_asset(agent_id, api_key)
+
+    with sqlite3.connect(str(DB_PATH), timeout=30) as conn:
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS sync_state (
                 key TEXT PRIMARY KEY,
@@ -42,15 +141,18 @@ def sync_events():
         ).fetchone()
 
         last_id = int(row[0]) if row and row[0] else 0
-
-        total_synced = 0
+        total = 0
 
         while True:
+
             rows = conn.execute("""
-                SELECT id, timestamp, event_category, event_type,
-                       source, username, process_id, parent_process_id,
-                       file_path, source_ip, destination_ip, domain,
-                       severity, details_json, collection_status
+                SELECT
+                    id, timestamp, event_category,
+                    event_type, source, username,
+                    process_id, parent_process_id,
+                    file_path, source_ip, destination_ip,
+                    domain, severity, details_json,
+                    collection_status
                 FROM events
                 WHERE id > ?
                 ORDER BY id
@@ -66,6 +168,7 @@ def sync_events():
                 events.append({
                     "id": row[0],
                     "timestamp": row[1],
+                    "agent_id": agent_id,
                     "event_category": row[2],
                     "event_type": row[3],
                     "source": row[4],
@@ -79,41 +182,23 @@ def sync_events():
                     "severity": row[12],
                     "details_json": row[13] or "{}",
                     "collection_status": row[14],
-                    "collector": None
+                    "collector": "sentinelcore-windows-agent"
                 })
 
-            payload = json.dumps(events).encode("utf-8")
-
-            request = urllib.request.Request(
-                API_URL,
-                data=payload,
-                headers={
-                    "Content-Type": "application/json",
-                    "X-Agent-Key": api_key
-                },
-                method="POST"
+            result = request_json(
+                EVENTS_URL,
+                events,
+                api_key
             )
 
-            try:
-                with urllib.request.urlopen(request, timeout=30) as response:
-                    result = json.loads(response.read().decode("utf-8"))
+            print(
+                "Batch successful: "
+                f"inserted={result.get('inserted', 0)}, "
+                f"duplicates={result.get('duplicates', 0)}, "
+                f"alertsCreated={result.get('alertsCreated', 0)}"
+            )
 
-                print(
-                    f"Batch successful: "
-                    f"inserted={result.get('inserted', 0)}, "
-                    f"duplicates={result.get('duplicates', 0)}"
-                )
-
-            except urllib.error.HTTPError as error:
-                print(f"API ERROR: HTTP {error.code}")
-                print(error.read().decode("utf-8", errors="replace"))
-                break
-
-            except urllib.error.URLError as error:
-                print(f"Connection error: {error.reason}")
-                break
-
-            # Save checkpoint only after successful API response
+            # Save checkpoint only after successful response.
             last_id = rows[-1][0]
 
             conn.execute("""
@@ -124,13 +209,26 @@ def sync_events():
             """, (SYNC_STATE, str(last_id)))
 
             conn.commit()
-            total_synced += len(events)
+            total += len(events)
 
-        print(f"Sync completed. Events sent: {total_synced}")
-
-    finally:
-        conn.close()
+    print(f"Sync completed. Events submitted: {total}")
 
 
 if __name__ == "__main__":
-    sync_events()
+    try:
+        sync_events()
+
+    except urllib.error.HTTPError as exc:
+        print(
+            f"API ERROR: HTTP {exc.code}: "
+            f"{exc.read().decode('utf-8', errors='replace')}"
+        )
+        raise SystemExit(1)
+
+    except urllib.error.URLError as exc:
+        print(f"Connection error: {exc.reason}")
+        raise SystemExit(1)
+
+    except Exception as exc:
+        print(f"SYNC ERROR: {exc}")
+        raise SystemExit(1)

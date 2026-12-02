@@ -2,6 +2,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.entity.Incident;
+import com.example.demo.entity.IncidentActivity;
 import com.example.demo.service.IncidentService;
 
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -21,10 +23,7 @@ public class IncidentController {
         this.incidentService = incidentService;
     }
 
-    // ==========================================
     // GET ALL INCIDENTS
-    // ==========================================
-
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST', 'VIEWER')")
     public ResponseEntity<?> getAllIncidents(
@@ -34,35 +33,24 @@ public class IncidentController {
 
         if (status != null && !status.isBlank()) {
             return ResponseEntity.ok(
-                    incidentService.getIncidentsByStatus(
-                            status, page, size
-                    )
-            );
+                    incidentService.getIncidentsByStatus(status, page, size));
         }
 
         return ResponseEntity.ok(
-                incidentService.getAllIncidents(page, size)
-        );
+                incidentService.getAllIncidents(page, size));
     }
 
-    // ==========================================
-    // GET INCIDENT BY ID
-    // ==========================================
-
+    // GET SINGLE INCIDENT
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST', 'VIEWER')")
     public ResponseEntity<Incident> getIncident(
             @PathVariable Long id) {
 
         return ResponseEntity.ok(
-                incidentService.getIncident(id)
-        );
+                incidentService.getIncident(id));
     }
 
-    // ==========================================
-    // CREATE INCIDENT MANUALLY
-    // ==========================================
-
+    // CREATE MANUAL INCIDENT
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
     public ResponseEntity<?> createIncident(
@@ -82,19 +70,14 @@ public class IncidentController {
                 ));
     }
 
-    // ==========================================
     // CREATE INCIDENT FROM ALERT
-    // ==========================================
-
     @PostMapping("/from-alert/{alertId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
     public ResponseEntity<?> createFromAlert(
             @PathVariable Long alertId) {
 
-        Incident incident = incidentService.createFromAlert(
-                alertId,
-                null
-        );
+        Incident incident =
+                incidentService.createFromAlert(alertId, null);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of(
@@ -103,10 +86,7 @@ public class IncidentController {
                 ));
     }
 
-    // ==========================================
-    // ASSIGN INCIDENT TO ANALYST
-    // ==========================================
-
+    // ASSIGN ANALYST
     @PatchMapping("/{id}/assign")
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
     public ResponseEntity<?> assignIncident(
@@ -118,18 +98,31 @@ public class IncidentController {
                 request.assignedToUserId()
         );
 
-        return ResponseEntity.ok(
-                Map.of(
-                        "message", "Incident assigned successfully",
-                        "incident", incident
-                )
-        );
+        return ResponseEntity.ok(Map.of(
+                "message", "Incident assigned successfully",
+                "incident", incident
+        ));
     }
 
-    // ==========================================
-    // UPDATE INCIDENT STATUS
-    // ==========================================
+    // ASSIGN TEAM
+    @PatchMapping("/{id}/team")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
+    public ResponseEntity<?> assignTeam(
+            @PathVariable Long id,
+            @RequestBody AssignTeamRequest request) {
 
+        Incident incident = incidentService.assignTeam(
+                id,
+                request.teamId()
+        );
+
+        return ResponseEntity.ok(Map.of(
+                "message", "Incident team assigned successfully",
+                "incident", incident
+        ));
+    }
+
+    // UPDATE INCIDENT STATUS
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
     public ResponseEntity<?> updateStatus(
@@ -141,18 +134,13 @@ public class IncidentController {
                 request.status()
         );
 
-        return ResponseEntity.ok(
-                Map.of(
-                        "message", "Incident status updated successfully",
-                        "incident", incident
-                )
-        );
+        return ResponseEntity.ok(Map.of(
+                "message", "Incident status updated successfully",
+                "incident", incident
+        ));
     }
 
-    // ==========================================
     // RESOLVE INCIDENT
-    // ==========================================
-
     @PatchMapping("/{id}/resolve")
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
     public ResponseEntity<?> resolveIncident(
@@ -164,18 +152,25 @@ public class IncidentController {
                 request.resolutionNotes()
         );
 
-        return ResponseEntity.ok(
-                Map.of(
-                        "message", "Incident resolved successfully",
-                        "incident", incident
-                )
-        );
+        return ResponseEntity.ok(Map.of(
+                "message", "Incident resolved successfully",
+                "incident", incident
+        ));
     }
 
-    // ==========================================
-    // DELETE INCIDENT
-    // ==========================================
+    // GET INCIDENT ACTIVITY HISTORY
+    @GetMapping("/{id}/activities")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST', 'VIEWER')")
+    public ResponseEntity<List<IncidentActivity>> getActivities(
+            @PathVariable Long id) {
 
+        List<IncidentActivity> activities =
+                incidentService.getIncidentActivities(id);
+
+        return ResponseEntity.ok(activities);
+    }
+
+    // DELETE INCIDENT
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteIncident(
@@ -183,51 +178,43 @@ public class IncidentController {
 
         incidentService.deleteIncident(id);
 
-        return ResponseEntity.ok(
-                Map.of("message", "Incident deleted successfully")
-        );
+        return ResponseEntity.ok(Map.of(
+                "message", "Incident deleted successfully"
+        ));
     }
 
-    // ==========================================
     // REQUEST DTOs
-    // ==========================================
-
     public record CreateIncidentRequest(
             String title,
             String description,
-            String priority
-    ) {}
+            String priority) {}
 
     public record AssignIncidentRequest(
-            Long assignedToUserId
-    ) {}
+            Long assignedToUserId) {}
+
+    public record AssignTeamRequest(
+            Long teamId) {}
 
     public record UpdateStatusRequest(
-            String status
-    ) {}
+            String status) {}
 
     public record ResolveIncidentRequest(
-            String resolutionNotes
-    ) {}
+            String resolutionNotes) {}
 
-    // ==========================================
-    // ERROR HANDLING
-    // ==========================================
-
+    // EXCEPTION HANDLERS
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<?> handleBadRequest(
             IllegalArgumentException exception) {
 
-        return ResponseEntity.badRequest()
-                .body(Map.of("error", exception.getMessage()));
+        return ResponseEntity.badRequest().body(
+                Map.of("error", exception.getMessage()));
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<?> handleConflict(
             IllegalStateException exception) {
 
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("error", exception.getMessage()));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                Map.of("error", exception.getMessage()));
     }
 }
-

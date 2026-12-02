@@ -23,6 +23,10 @@ public class MonitorEvent {
     @Column(name = "event_time", nullable = false)
     private OffsetDateTime timestamp;
 
+    // Identifies the monitoring agent and its registered asset
+    @Column(name = "agent_id")
+    private String agentId;
+
     @Column(name = "event_category", nullable = false)
     private String eventCategory;
 

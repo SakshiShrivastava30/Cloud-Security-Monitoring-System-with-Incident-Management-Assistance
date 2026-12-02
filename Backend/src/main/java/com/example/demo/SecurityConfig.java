@@ -59,13 +59,20 @@ public class SecurityConfig {
                 // Authentication APIs
                 .requestMatchers("/api/auth/**").permitAll()
 
-                // Honeypot APIs: Allow suspicious access attempts
+                // Honeypot APIs
                 .requestMatchers("/api/honeypot/**").permitAll()
 
-                // Python Agent: API key validated in Controller
+                // Python Agent: Monitoring event synchronization
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/monitor/events/batch"
+                ).permitAll()
+
+                // Python Agent: Asset registration and synchronization
+                // API key is validated inside AssetController
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/assets/agent-sync"
                 ).permitAll()
 
                 // Monitoring Dashboard: JWT required

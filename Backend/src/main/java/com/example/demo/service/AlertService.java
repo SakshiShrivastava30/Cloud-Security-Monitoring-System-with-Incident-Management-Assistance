@@ -1,107 +1,280 @@
+
 package com.example.demo.service;
 
 import com.example.demo.entity.Alert;
 import com.example.demo.entity.AlertStatus;
+import com.example.demo.entity.Asset;
 import com.example.demo.entity.MonitorEvent;
 import com.example.demo.repository.AlertRepository;
+import com.example.demo.repository.AssetRepository;
+import com.example.demo.repository.MonitorEventRepository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class AlertService {
 
+    private static final double CPU_THRESHOLD = 150.0;
+    private static final double MEMORY_THRESHOLD = 30.0;
+    private static final int SUSTAINED_MINUTES = 3;
+
     private final AlertRepository alertRepository;
+    private final AssetRepository assetRepository;
+    private final MonitorEventRepository monitorEventRepository;
     private final AlertRuleEngine alertRuleEngine;
+    private final IncidentService incidentService;
 
     public AlertService(
             AlertRepository alertRepository,
-            AlertRuleEngine alertRuleEngine) {
-
+            AssetRepository assetRepository,
+            MonitorEventRepository monitorEventRepository,
+            AlertRuleEngine alertRuleEngine,
+            IncidentService incidentService
+    ) {
         this.alertRepository = alertRepository;
+        this.assetRepository = assetRepository;
+        this.monitorEventRepository = monitorEventRepository;
         this.alertRuleEngine = alertRuleEngine;
+        this.incidentService = incidentService;
     }
 
-    // Generate alert from monitoring event
-
     @Transactional
-    public boolean evaluateAndCreate(MonitorEvent event) {
+    public Optional<Alert> evaluateAndCreate(MonitorEvent event) {
 
         if (event == null || event.getId() == null) {
-            return false;
+            return Optional.empty();
+        }
+
+        String category = normalize(event.getEventCategory());
+        String eventType = normalize(event.getEventType());
+
+        OffsetDateTime eventTime = event.getTimestamp() != null
+                ? event.getTimestamp()
+                : OffsetDateTime.now();
+
+        long repeatedRequestCount = 0;
+
+        if (category.equals("HONEYPOT")
+                && event.getSourceIp() != null
+                && !event.getSourceIp().isBlank()) {
+
+            repeatedRequestCount =
+                    monitorEventRepository
+                            .countByEventCategoryAndSourceIpAndTimestampAfter(
+                                    "HONEYPOT",
+                                    event.getSourceIp(),
+                                    eventTime.minusMinutes(5)
+                            );
+        }
+
+        boolean cpuSustained = false;
+        boolean memorySustained = false;
+
+        if (eventType.equals("PROCESS_RESOURCE_SNAPSHOT")) {
+
+            String processName = extractJsonValue(
+                    event.getDetailsJson(),
+                    "name"
+            );
+
+            String agentId = event.getAgentId();
+
+            if (agentId != null && !agentId.isBlank()
+                    && processName != null && !processName.isBlank()) {
+
+                OffsetDateTime cutoff =
+                        eventTime.minusMinutes(SUSTAINED_MINUTES);
+
+                cpuSustained =
+                        monitorEventRepository.hasSustainedHighMetric(
+                                agentId,
+                                processName,
+                                "cpu_percent",
+                                CPU_THRESHOLD,
+                                cutoff,
+                                eventTime
+                        );
+
+                memorySustained =
+                        monitorEventRepository.hasSustainedHighMetric(
+                                agentId,
+                                processName,
+                                "memory_percent",
+                                MEMORY_THRESHOLD,
+                                cutoff,
+                                eventTime
+                        );
+            }
         }
 
         Optional<AlertRuleEngine.AlertRuleMatch> match =
-                alertRuleEngine.evaluate(event);
+                alertRuleEngine.evaluate(
+                        event,
+                        repeatedRequestCount,
+                        cpuSustained,
+                        memorySustained
+                );
 
         if (match.isEmpty()) {
-            return false;
+            return Optional.empty();
         }
 
         AlertRuleEngine.AlertRuleMatch rule = match.get();
 
-        String deduplicationKey =
-                rule.ruleCode() + ":" + event.getId();
+        String deduplicationKey = createDeduplicationKey(
+                rule.ruleCode(),
+                event,
+                eventTime
+        );
 
-        if (alertRepository.existsByDeduplicationKey(
-                deduplicationKey)) {
-            return false;
+        if (alertRepository.existsByDeduplicationKey(deduplicationKey)) {
+            return Optional.empty();
         }
 
         Alert alert = new Alert();
 
         alert.setMonitorEventId(event.getId());
+
+        // Connect alert with its registered asset.
+        attachAssetDetails(alert, event);
+
         alert.setRuleCode(rule.ruleCode());
         alert.setDeduplicationKey(deduplicationKey);
         alert.setTitle(rule.title());
         alert.setDescription(rule.description());
-        alert.setSeverity(rule.severity());
-        alert.setStatus(AlertStatus.NEW);
-
         alert.setCategory(event.getEventCategory());
         alert.setSource(event.getSource());
         alert.setEventType(event.getEventType());
         alert.setSourceIp(event.getSourceIp());
         alert.setDomain(event.getDomain());
-        alert.setEventTimestamp(event.getTimestamp());
+        alert.setSeverity(rule.severity());
+        alert.setStatus(AlertStatus.NEW);
+        alert.setEventTimestamp(eventTime);
+
+        Alert savedAlert = alertRepository.save(alert);
+
+        // Automatically create an incident for a new alert.
+        incidentService.createFromAlert(savedAlert.getId(), null);
+
+        return Optional.of(savedAlert);
+    }
+
+    /**
+     * Finds the asset registered with the event's agentId.
+     */
+    private void attachAssetDetails(
+            Alert alert,
+            MonitorEvent event
+    ) {
+
+        if (alert == null || event == null) {
+            return;
+        }
+
+        String agentId = event.getAgentId();
+
+        if (agentId == null || agentId.isBlank()) {
+            return;
+        }
+
+        assetRepository.findByAgentId(agentId.trim())
+                .ifPresent(asset -> copyAssetDetails(alert, asset));
+    }
+
+    /**
+     * Copies asset information into the alert.
+     */
+    private void copyAssetDetails(
+            Alert alert,
+            Asset asset
+    ) {
+
+        alert.setAssetId(asset.getId());
+        alert.setAssetName(asset.getName());
+        alert.setAssetIpAddress(asset.getIpAddress());
+        alert.setAssetProvider(asset.getProvider());
+    }
+
+    /**
+     * Links older alerts with assets when their event has a matching agentId.
+     */
+    private boolean backfillAssetDetails(Alert alert) {
+
+        if (alert == null
+                || alert.getAssetId() != null
+                || alert.getMonitorEventId() == null) {
+            return false;
+        }
+
+        Optional<MonitorEvent> event =
+                monitorEventRepository.findById(
+                        alert.getMonitorEventId()
+                );
+
+        if (event.isEmpty()) {
+            return false;
+        }
+
+        String agentId = event.get().getAgentId();
+
+        if (agentId == null || agentId.isBlank()) {
+            return false;
+        }
+
+        Optional<Asset> asset =
+                assetRepository.findByAgentId(agentId.trim());
+
+        if (asset.isEmpty()) {
+            return false;
+        }
+
+        copyAssetDetails(alert, asset.get());
 
         alertRepository.save(alert);
 
         return true;
     }
 
-    // Get alerts with optional status filter
-
-    @Transactional(readOnly = true)
+    @Transactional
     public Page<Alert> getAlerts(
             AlertStatus status,
-            Pageable pageable) {
+            Pageable pageable
+    ) {
 
-        if (status == null) {
-            return alertRepository
-                    .findAllByOrderByCreatedAtDesc(pageable);
-        }
-
-        return alertRepository
-                .findByStatusOrderByCreatedAtDesc(
+        Page<Alert> alerts = status == null
+                ? alertRepository.findAllByOrderByCreatedAtDesc(pageable)
+                : alertRepository.findByStatusOrderByCreatedAtDesc(
                         status,
                         pageable
                 );
+
+        alerts.getContent().forEach(this::backfillAssetDetails);
+
+        return alerts;
     }
 
-    // Get alert by ID
-
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<Alert> getAlert(Long id) {
-        return alertRepository.findById(id);
-    }
 
-    // Acknowledge alert
+        Optional<Alert> alert = alertRepository.findById(id);
+
+        alert.ifPresent(this::backfillAssetDetails);
+
+        return alert;
+    }
 
     @Transactional
     public Optional<Alert> acknowledgeAlert(Long id) {
@@ -112,30 +285,112 @@ public class AlertService {
 
                 alert.setStatus(AlertStatus.ACKNOWLEDGED);
                 alert.setAcknowledgedAt(OffsetDateTime.now());
-
-                return alertRepository.save(alert);
             }
 
-            return alert;
+            return alertRepository.save(alert);
         });
     }
-
-    // Resolve alert
 
     @Transactional
     public Optional<Alert> resolveAlert(Long id) {
 
         return alertRepository.findById(id).map(alert -> {
 
-            if (alert.getStatus() != AlertStatus.RESOLVED) {
+            alert.setStatus(AlertStatus.RESOLVED);
 
-                alert.setStatus(AlertStatus.RESOLVED);
+            if (alert.getResolvedAt() == null) {
                 alert.setResolvedAt(OffsetDateTime.now());
-
-                return alertRepository.save(alert);
             }
 
-            return alert;
+            return alertRepository.save(alert);
         });
+    }
+
+    private String createDeduplicationKey(
+            String ruleCode,
+            MonitorEvent event,
+            OffsetDateTime eventTime
+    ) {
+
+        if (ruleCode.equals("HONEYPOT_REPEATED_IP")) {
+
+            String ipHash = sha256(
+                    event.getSourceIp() == null
+                            ? "unknown"
+                            : event.getSourceIp()
+            );
+
+            long bucket = eventTime.truncatedTo(ChronoUnit.MINUTES)
+                    .toEpochSecond() / 300;
+
+            return ruleCode + ":" + ipHash + ":" + bucket;
+        }
+
+        if (ruleCode.equals("HIGH_PROCESS_CPU")
+                || ruleCode.equals("HIGH_PROCESS_MEMORY")) {
+
+            String processName = extractJsonValue(
+                    event.getDetailsJson(),
+                    "name"
+            );
+
+            String identity = String.valueOf(event.getAgentId())
+                    + ":" + String.valueOf(processName);
+
+            long bucket = eventTime.toEpochSecond() / 300;
+
+            return ruleCode + ":" + sha256(identity) + ":" + bucket;
+        }
+
+        return ruleCode + ":" + event.getId();
+    }
+
+    private String sha256(String value) {
+
+        try {
+
+            MessageDigest digest =
+                    MessageDigest.getInstance("SHA-256");
+
+            return HexFormat.of().formatHex(
+                    digest.digest(
+                            value.getBytes(StandardCharsets.UTF_8)
+                    )
+            );
+
+        } catch (Exception exception) {
+
+            throw new IllegalStateException(
+                    "Unable to generate deduplication key",
+                    exception
+            );
+        }
+    }
+
+    private String normalize(String value) {
+
+        return value == null
+                ? ""
+                : value.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String extractJsonValue(String json, String key) {
+
+        if (json == null || json.isBlank()) {
+            return "";
+        }
+
+        Pattern pattern = Pattern.compile(
+                "\"" + Pattern.quote(key)
+                        + "\"\\s*:\\s*\"([^\"]*)\""
+        );
+
+        Matcher matcher = pattern.matcher(json);
+
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+
+        return "";
     }
 }

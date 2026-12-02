@@ -8,7 +8,8 @@ import java.time.OffsetDateTime;
     name = "alerts",
     indexes = {
         @Index(name = "idx_alerts_created_at", columnList = "created_at"),
-        @Index(name = "idx_alerts_status", columnList = "status")
+        @Index(name = "idx_alerts_status", columnList = "status"),
+        @Index(name = "idx_alerts_asset_id", columnList = "asset_id")
     }
 )
 public class Alert {
@@ -18,6 +19,19 @@ public class Alert {
     private Long id;
 
     private Long monitorEventId;
+
+    // Affected asset information
+    @Column(name = "asset_id")
+    private String assetId;
+
+    @Column(name = "asset_name")
+    private String assetName;
+
+    @Column(name = "asset_ip_address")
+    private String assetIpAddress;
+
+    @Column(name = "asset_provider")
+    private String assetProvider;
 
     @Column(nullable = false)
     private String ruleCode;
@@ -77,8 +91,6 @@ public class Alert {
         updatedAt = OffsetDateTime.now();
     }
 
-    // Getters and Setters
-
     public Long getId() {
         return id;
     }
@@ -93,6 +105,38 @@ public class Alert {
 
     public void setMonitorEventId(Long monitorEventId) {
         this.monitorEventId = monitorEventId;
+    }
+
+    public String getAssetId() {
+        return assetId;
+    }
+
+    public void setAssetId(String assetId) {
+        this.assetId = assetId;
+    }
+
+    public String getAssetName() {
+        return assetName;
+    }
+
+    public void setAssetName(String assetName) {
+        this.assetName = assetName;
+    }
+
+    public String getAssetIpAddress() {
+        return assetIpAddress;
+    }
+
+    public void setAssetIpAddress(String assetIpAddress) {
+        this.assetIpAddress = assetIpAddress;
+    }
+
+    public String getAssetProvider() {
+        return assetProvider;
+    }
+
+    public void setAssetProvider(String assetProvider) {
+        this.assetProvider = assetProvider;
     }
 
     public String getRuleCode() {

@@ -1,10 +1,8 @@
-
 package com.example.demo.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.util.HashSet;
 import java.util.Set;
 
@@ -13,7 +11,6 @@ import java.util.Set;
 @Getter
 @Setter
 public class Team {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -22,6 +19,9 @@ public class Team {
     private String name;
 
     private String description;
+
+    @Column(name = "specialization", length = 100)
+    private String specialization;
 
     @ManyToMany(mappedBy = "teams")
     private Set<User> users = new HashSet<>();

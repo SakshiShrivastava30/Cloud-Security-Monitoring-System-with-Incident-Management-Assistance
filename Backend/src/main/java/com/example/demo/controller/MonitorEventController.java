@@ -44,8 +44,7 @@ public class MonitorEventController {
         this.alertService = alertService;
     }
 
-    // ================= PYTHON AGENT: RECEIVE EVENTS =================
-
+    // RECEIVE MONITORING EVENTS
     @PostMapping("/batch")
     @Transactional
     public ResponseEntity<?> receiveEvents(
@@ -55,10 +54,7 @@ public class MonitorEventController {
 
         if (!isValidAgentKey(agentKey)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of(
-                            "error",
-                            "Invalid monitoring agent API key"
-                    ));
+                    .body(Map.of("error", "Invalid monitoring agent API key"));
         }
 
         if (requests == null || requests.isEmpty()) {
@@ -68,20 +64,14 @@ public class MonitorEventController {
 
         if (requests.size() > 500) {
             return ResponseEntity.badRequest()
-                    .body(Map.of(
-                            "error",
-                            "Maximum 500 events allowed per batch"
-                    ));
+                    .body(Map.of("error", "Maximum 500 events allowed per batch"));
         }
 
         List<MonitorEvent> eventsToSave = new ArrayList<>();
-
         Set<Long> seenIds = new HashSet<>();
-
         int duplicates = 0;
 
         try {
-
             for (MonitorEventRequest request : requests) {
 
                 if (request.timestamp() == null ||
@@ -90,19 +80,14 @@ public class MonitorEventController {
                     request.source() == null) {
 
                     return ResponseEntity.badRequest()
-                            .body(Map.of(
-                                    "error",
-                                    "Required event fields are missing"
-                            ));
+                            .body(Map.of("error", "Required event fields are missing"));
                 }
 
                 Long sourceId = request.sourceEventId();
 
                 if (sourceId != null) {
-
                     if (!seenIds.add(sourceId) ||
                         eventRepository.findBySourceEventId(sourceId).isPresent()) {
-
                         duplicates++;
                         continue;
                     }
@@ -115,6 +100,8 @@ public class MonitorEventController {
                 event.setTimestamp(
                         OffsetDateTime.parse(request.timestamp())
                 );
+
+                event.setAgentId(request.agentId());
 
                 event.setEventCategory(request.eventCategory());
                 event.setEventType(request.eventType());
@@ -153,54 +140,40 @@ public class MonitorEventController {
             }
 
         } catch (DateTimeParseException exception) {
-
             return ResponseEntity.badRequest()
-                    .body(Map.of(
-                            "error",
-                            "Invalid event timestamp format"
-                    ));
+                    .body(Map.of("error", "Invalid event timestamp format"));
         }
 
-        // STEP 1: Save new monitoring events
+        // STEP 1: Save monitoring events
         List<MonitorEvent> savedEvents =
                 eventRepository.saveAll(eventsToSave);
 
-        // STEP 2: Evaluate saved events using Alert Engine
+        // STEP 2: Evaluate events using Alert Engine
         int alertsCreated = 0;
 
         for (MonitorEvent savedEvent : savedEvents) {
 
             boolean alertGenerated =
-                    alertService.evaluateAndCreate(savedEvent);
+                    alertService.evaluateAndCreate(savedEvent).isPresent();
 
             if (alertGenerated) {
                 alertsCreated++;
             }
         }
 
-        // STEP 3: Return ingestion and alert statistics
+        // STEP 3: Return statistics
         return ResponseEntity.ok(
                 Map.of(
-                        "message",
-                        "Monitoring events processed successfully",
-
-                        "received",
-                        requests.size(),
-
-                        "inserted",
-                        savedEvents.size(),
-
-                        "duplicates",
-                        duplicates,
-
-                        "alertsCreated",
-                        alertsCreated
+                        "message", "Monitoring events processed successfully",
+                        "received", requests.size(),
+                        "inserted", savedEvents.size(),
+                        "duplicates", duplicates,
+                        "alertsCreated", alertsCreated
                 )
         );
     }
 
-    // ================= DASHBOARD: GET ALL EVENTS =================
-
+    // GET ALL MONITORING EVENTS
     @GetMapping
     public ResponseEntity<?> getEvents(
             @RequestParam(defaultValue = "0") int page,
@@ -232,14 +205,12 @@ public class MonitorEventController {
         );
     }
 
-    // ================= API KEY VALIDATION =================
-
+    // API KEY VALIDATION
     private boolean isValidAgentKey(String suppliedKey) {
 
         if (configuredApiKey == null ||
             configuredApiKey.isBlank() ||
             suppliedKey == null) {
-
             return false;
         }
 
@@ -249,8 +220,7 @@ public class MonitorEventController {
         );
     }
 
-    // ================= REQUEST DTO =================
-
+    // REQUEST DTO
     public record MonitorEventRequest(
 
             @JsonProperty("id")
@@ -258,6 +228,9 @@ public class MonitorEventController {
 
             @JsonProperty("timestamp")
             String timestamp,
+
+            @JsonProperty("agent_id")
+            String agentId,
 
             @JsonProperty("event_category")
             String eventCategory,

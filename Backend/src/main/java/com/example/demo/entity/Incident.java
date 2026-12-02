@@ -2,7 +2,6 @@
 package com.example.demo.entity;
 
 import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 
 @Entity
@@ -13,32 +12,33 @@ public class Incident {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Incident information
     @Column(nullable = false)
     private String title;
 
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    // OPEN, IN_PROGRESS, RESOLVED, CLOSED
     @Column(nullable = false)
     private String status = "OPEN";
 
-    // LOW, MEDIUM, HIGH, CRITICAL
     @Column(nullable = false)
     private String priority = "MEDIUM";
 
     private String severity;
 
-    // Related alert
     private Long alertId;
 
-    // Assigned analyst and incident creator
     private Long assignedToUserId;
+
+    private Long assignedTeamId;
 
     private Long createdByUserId;
 
-    // Resolution information
+    private Long resolvedByUserId;
+
+    @Column(name = "team_recommendation_reason", columnDefinition = "TEXT")
+    private String teamRecommendationReason;
+
     @Column(columnDefinition = "TEXT")
     private String resolutionNotes;
 
@@ -48,10 +48,16 @@ public class Incident {
 
     private OffsetDateTime updatedAt;
 
+    // Automatically set creation timestamp
     @PrePersist
     public void onCreate() {
-        createdAt = OffsetDateTime.now();
-        updatedAt = createdAt;
+        OffsetDateTime now = OffsetDateTime.now();
+
+        if (createdAt == null) {
+            createdAt = now;
+        }
+
+        updatedAt = now;
 
         if (status == null) {
             status = "OPEN";
@@ -62,6 +68,7 @@ public class Incident {
         }
     }
 
+    // Automatically update timestamp
     @PreUpdate
     public void onUpdate() {
         updatedAt = OffsetDateTime.now();
@@ -133,12 +140,36 @@ public class Incident {
         this.assignedToUserId = assignedToUserId;
     }
 
+    public Long getAssignedTeamId() {
+        return assignedTeamId;
+    }
+
+    public void setAssignedTeamId(Long assignedTeamId) {
+        this.assignedTeamId = assignedTeamId;
+    }
+
     public Long getCreatedByUserId() {
         return createdByUserId;
     }
 
     public void setCreatedByUserId(Long createdByUserId) {
         this.createdByUserId = createdByUserId;
+    }
+
+    public Long getResolvedByUserId() {
+        return resolvedByUserId;
+    }
+
+    public void setResolvedByUserId(Long resolvedByUserId) {
+        this.resolvedByUserId = resolvedByUserId;
+    }
+
+    public String getTeamRecommendationReason() {
+        return teamRecommendationReason;
+    }
+
+    public void setTeamRecommendationReason(String teamRecommendationReason) {
+        this.teamRecommendationReason = teamRecommendationReason;
     }
 
     public String getResolutionNotes() {
