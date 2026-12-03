@@ -1,6 +1,15 @@
 
 import React from "react";
 
+function parseFindings(text) {
+  try {
+    const parsed = JSON.parse(text || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function AssetDetails({ asset, onClose, onEdit }) {
   if (!asset) return null;
 
@@ -22,6 +31,50 @@ function AssetDetails({ asset, onClose, onEdit }) {
     { label: "Last Seen", value: asset.lastSeen },
     { label: "Created At", value: asset.createdAt },
   ];
+
+  const isDiscovered = Boolean(asset.agentId);
+
+  const formatGb = (value) =>
+    value === null || value === undefined ? null : `${value} GB`;
+
+  const formatDate = (value) => {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  };
+
+  const discovered = [
+    { label: "Agent ID", value: asset.agentId },
+    { label: "Hostname", value: asset.hostname },
+    { label: "OS Version", value: asset.osVersion },
+    { label: "Architecture", value: asset.architecture },
+    {
+      label: "Device",
+      value:
+        [asset.manufacturer, asset.model].filter(Boolean).join(" ") || null,
+    },
+    { label: "MAC Address", value: asset.macAddress },
+    { label: "CPU", value: asset.cpuModel },
+    {
+      label: "CPU Cores / Threads",
+      value:
+        asset.cpuCores || asset.cpuThreads
+          ? `${asset.cpuCores ?? "?"} / ${asset.cpuThreads ?? "?"}`
+          : null,
+    },
+    { label: "RAM", value: formatGb(asset.ramTotalGb) },
+    {
+      label: "Storage (free / total)",
+      value:
+        asset.storageTotalGb != null
+          ? `${asset.storageFreeGb ?? "?"} / ${asset.storageTotalGb} GB`
+          : null,
+    },
+    { label: "Logged-in User", value: asset.loggedInUser },
+    { label: "Last Discovered", value: formatDate(asset.lastDiscoveredAt) },
+  ];
+
+  const findings = parseFindings(asset.vulnerabilityDetails);
 
   const getRiskLevel = (score) => {
     if (score >= 85) return "Critical";
@@ -98,6 +151,56 @@ function AssetDetails({ asset, onClose, onEdit }) {
             ))}
           </div>
         </div>
+
+        {isDiscovered && (
+          <div className="asset-details-section">
+            <h3>Discovered by Monitoring Agent</h3>
+
+            <div className="asset-details-grid">
+              {discovered.map((item) => (
+                <div className="asset-detail-item" key={item.label}>
+                  <span>{item.label}</span>
+                  <strong>{item.value ?? "N/A"}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {isDiscovered && (
+          <div className="asset-details-section">
+            <h3>Security Weaknesses Found ({findings.length})</h3>
+
+            {findings.length === 0 ? (
+              <p className="asset-findings-empty">
+                No weaknesses found by the last scan.
+              </p>
+            ) : (
+              <ul className="asset-findings">
+                {findings.map((finding) => (
+                  <li key={finding.check}>
+                    <span
+                      className={`asset-finding-sev ${String(
+                        finding.severity || ""
+                      ).toLowerCase()}`}
+                    >
+                      {finding.severity}
+                    </span>
+                    <div>
+                      <strong>{finding.title}</strong>
+                      <small>{finding.recommendation}</small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <p className="asset-findings-note">
+              Basic configuration checks (antivirus, firewall, updates, UAC,
+              SMBv1, Guest, RDP, BitLocker, disk space), not a full CVE scan.
+            </p>
+          </div>
+        )}
 
         <div className="asset-details-footer">
           <button

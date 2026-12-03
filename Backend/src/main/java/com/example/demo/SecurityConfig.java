@@ -71,7 +71,8 @@ public class SecurityConfig {
                 // Python Agent: API key validated in Controller
                 .requestMatchers(
                     HttpMethod.POST,
-                    "/api/monitor/events/batch"
+                    "/api/monitor/events/batch",
+                    "/api/monitor/assets/report"
                 ).permitAll()
 
                 // Monitoring Dashboard: JWT required

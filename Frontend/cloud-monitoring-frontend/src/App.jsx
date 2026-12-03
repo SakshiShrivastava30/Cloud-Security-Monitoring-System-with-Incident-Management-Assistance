@@ -16,6 +16,7 @@ import SystemActivityPage from "./pages/SystemActivityPage";
 
 import AlertsPage from "./pages/AlertsPage";
 import IncidentsPage from "./pages/IncidentsPage";
+import PlaybooksPage from "./pages/PlaybooksPage";
 import HoneypotPage from "./pages/HoneypotPage";
 
 import "./App.css";
@@ -160,6 +161,7 @@ function App() {
     "Asset Inventory",
     "Alert Engine",
     "Incident Management",
+    "Playbook Automation",
     "Honeypot Monitoring",
     "User & Team Management",
     "System Activity Monitoring",
@@ -226,6 +228,12 @@ function App() {
 
           {activeModule === "Incident Management" && (
             <IncidentsPage />
+          )}
+
+          {/* PLAYBOOK AUTOMATION */}
+
+          {activeModule === "Playbook Automation" && (
+            <PlaybooksPage role={role} />
           )}
 
           {/* HONEYPOT MONITORING */}

@@ -138,7 +138,11 @@ public class PlaybookService {
             existing.setName(updatedPlaybook.getName().trim());
         }
 
-        existing.setDescription(updatedPlaybook.getDescription());
+        // Only change the description when one is sent, so a status-only
+        // update (Activate/Deactivate) does not wipe it.
+        if (updatedPlaybook.getDescription() != null) {
+            existing.setDescription(updatedPlaybook.getDescription());
+        }
 
         if (updatedPlaybook.getSeverity() != null) {
             existing.setSeverity(

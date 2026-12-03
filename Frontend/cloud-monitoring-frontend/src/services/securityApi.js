@@ -69,6 +69,48 @@ export const securityApi = {
     }),
 
   
+  // PLAYBOOK AUTOMATION
+
+  getPlaybooks: () => apiRequest("/api/playbooks"),
+
+  createPlaybook: (playbook) =>
+    apiRequest("/api/playbooks", {
+      method: "POST",
+      body: JSON.stringify(playbook),
+    }),
+
+  updatePlaybook: (id, changes) =>
+    apiRequest(`/api/playbooks/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(changes),
+    }),
+
+  deletePlaybook: (id) =>
+    apiRequest(`/api/playbooks/${id}`, { method: "DELETE" }),
+
+  getPlaybookActions: (playbookId) =>
+    apiRequest(`/api/playbooks/${playbookId}/actions`),
+
+  addPlaybookAction: (playbookId, action) =>
+    apiRequest(`/api/playbooks/${playbookId}/actions`, {
+      method: "POST",
+      body: JSON.stringify(action),
+    }),
+
+  executePlaybook: (playbookId, incidentId) =>
+    apiRequest(
+      `/api/playbooks/${playbookId}/execute${
+        incidentId ? `?incidentId=${incidentId}` : ""
+      }`,
+      { method: "POST" }
+    ),
+
+  getPlaybookExecutions: (playbookId) =>
+    apiRequest(`/api/playbooks/${playbookId}/executions`),
+
+  getExecutionActions: (executionId) =>
+    apiRequest(`/api/playbooks/executions/${executionId}/actions`),
+
   // INCIDENT MANAGEMENT
   
 
