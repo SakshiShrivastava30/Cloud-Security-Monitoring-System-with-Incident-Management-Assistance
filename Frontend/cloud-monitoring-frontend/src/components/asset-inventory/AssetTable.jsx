@@ -53,7 +53,17 @@ function AssetTable({
                   <tr key={asset.id}>
                     <td>
                       <div className="asset-name-cell">
-                        <strong>{asset.name}</strong>
+                        <strong>
+                          {asset.name}
+                          {asset.agentId && (
+                            <span
+                              className="asset-agent-tag"
+                              title={`Discovered by agent ${asset.agentId}`}
+                            >
+                              AGENT
+                            </span>
+                          )}
+                        </strong>
                         <small>{asset.id}</small>
                       </div>
                     </td>

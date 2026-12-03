@@ -19,12 +19,17 @@ Environment variables:
     MONITOR_AGENT_API_KEY   required; must match the backend's monitor.agent.api-key
     MONITOR_API_URL         optional; default http://localhost:8080/api/monitor/events/batch
     SYNC_INTERVAL_SECONDS   optional; default 5 (used with --watch)
+    ASSET_REPORT_INTERVAL_SECONDS  optional; default 600. In --watch mode this
+                            computer is also reported to Asset Inventory at start-up
+                            and then on this interval (0 turns it off).
+                            See asset_discovery.py. Event sync never waits on it.
 """
 
 import argparse
 import json
 import os
 import sqlite3
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -41,6 +46,11 @@ SYNC_STATE = "monitor_api_last_id"
 BATCH_SIZE = 200          # backend accepts at most 500 per request
 REQUEST_TIMEOUT = 30      # seconds
 MAX_BACKOFF = 15          # seconds between retries while the backend is unreachable
+
+try:  # optional: asset discovery lives in its own module and must never break syncing
+    import asset_discovery
+except Exception:  # noqa: BLE001
+    asset_discovery = None
 
 
 def log(message):
@@ -220,8 +230,27 @@ def run_once(api_key):
     log(f"Sync {'completed' if ok else 'stopped early'}. Events sent: {sent}")
 
 
+def _asset_reporter(api_key, every):
+    """Background thread: report this computer to Asset Inventory now and then
+    every `every` seconds. Runs separately so slow checks never delay events."""
+    while True:
+        ok, message = asset_discovery.report_asset(api_key)
+        log(message)
+        time.sleep(every if ok else min(every, 60))
+
+
+def start_asset_reporter(api_key):
+    every = int(os.environ.get("ASSET_REPORT_INTERVAL_SECONDS", "600") or 0)
+    if asset_discovery is None or every <= 0:
+        return
+    threading.Thread(target=_asset_reporter, args=(api_key, max(60, every)),
+                     name="asset-discovery", daemon=True).start()
+    log(f"Asset discovery: reporting this computer every {max(60, every)}s.")
+
+
 def run_watch(api_key, interval):
     log(f"Watch mode: checking every {interval}s. Sending to {API_URL}. Press Ctrl+C to stop.")
+    start_asset_reporter(api_key)
     backoff = interval
     last_success = None
     while True:
