@@ -1106,3 +1106,86 @@
     grid-column: auto;
   }
 }
+
+
+/* =========================================
+   AUTOMATIC ASSET DISCOVERY
+========================================= */
+
+.asset-agent-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: #5eead4;
+  background: rgba(45, 212, 191, 0.12);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  vertical-align: middle;
+}
+
+.asset-findings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.asset-findings li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 13px;
+  background: #172438;
+  border-radius: 7px;
+}
+
+.asset-findings strong {
+  display: block;
+  color: #e2e8f0;
+  font-size: 13px;
+}
+
+.asset-findings small {
+  display: block;
+  color: #94a3b8;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.asset-finding-sev {
+  flex: none;
+  min-width: 62px;
+  text-align: center;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.asset-finding-sev.critical,
+.asset-finding-sev.high {
+  color: #fb7185;
+  background: rgba(244, 63, 94, 0.14);
+}
+
+.asset-finding-sev.medium {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.asset-finding-sev.low {
+  color: #60a5fa;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.asset-findings-empty,
+.asset-findings-note {
+  color: #94a3b8;
+  font-size: 12px;
+  margin: 8px 0 0;
+}
