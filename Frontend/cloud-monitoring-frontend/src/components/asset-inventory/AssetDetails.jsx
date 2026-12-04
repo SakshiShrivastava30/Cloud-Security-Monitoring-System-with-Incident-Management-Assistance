@@ -1,8 +1,22 @@
 
 import React from "react";
 
+function getRiskLevel(score = 0) {
+  if (score >= 85) return "Critical";
+  if (score >= 70) return "High";
+  if (score >= 40) return "Medium";
+  return "Low";
+}
+
 function AssetDetails({ asset, onClose, onEdit }) {
   if (!asset) return null;
+
+  const riskScore = Math.min(
+    Math.max(Number(asset.riskScore) || 0, 0),
+    100
+  );
+
+  const riskLevel = getRiskLevel(riskScore);
 
   const details = [
     { label: "Asset ID", value: asset.id },
@@ -18,17 +32,9 @@ function AssetDetails({ asset, onClose, onEdit }) {
     { label: "Criticality", value: asset.criticality },
     { label: "Patch Status", value: asset.patchStatus },
     { label: "Vulnerabilities", value: asset.vulnerabilities },
-    { label: "Risk Score", value: `${asset.riskScore}/100` },
     { label: "Last Seen", value: asset.lastSeen },
     { label: "Created At", value: asset.createdAt },
   ];
-
-  const getRiskLevel = (score) => {
-    if (score >= 85) return "Critical";
-    if (score >= 70) return "High";
-    if (score >= 40) return "Medium";
-    return "Low";
-  };
 
   return (
     <div
@@ -49,7 +55,7 @@ function AssetDetails({ asset, onClose, onEdit }) {
             </span>
 
             <h2 id="asset-details-title">
-              {asset.name}
+              {asset.name || "Unnamed Asset"}
             </h2>
 
             <p>{asset.id}</p>
@@ -67,21 +73,17 @@ function AssetDetails({ asset, onClose, onEdit }) {
 
         <div className="asset-details-risk">
           <div>
-            <span>Asset Risk Score</span>
-            <h3>{asset.riskScore}/100</h3>
-            <strong className={getRiskLevel(asset.riskScore).toLowerCase()}>
-              {getRiskLevel(asset.riskScore)} Risk
+            <span>Automatically Calculated Asset Risk Score</span>
+            <h3>{riskScore}/100</h3>
+
+            <strong className={riskLevel.toLowerCase()}>
+              {riskLevel} Risk
             </strong>
           </div>
 
           <div className="asset-details-risk-bar">
             <span
-              style={{
-                width: `${Math.min(
-                  Math.max(asset.riskScore, 0),
-                  100
-                )}%`,
-              }}
+              style={{ width: `${riskScore}%` }}
             />
           </div>
         </div>

@@ -3,24 +3,33 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
 
 function getToken() {
-  return (
+  const token =
     sessionStorage.getItem("token") ||
     sessionStorage.getItem("jwtToken") ||
     localStorage.getItem("token") ||
-    ""
-  );
+    "";
+
+  // Prevent Bearer Bearer <token>
+  return token.replace(/^Bearer\s+/i, "").trim();
 }
 
 async function apiRequest(endpoint, options = {}) {
   const token = getToken();
 
+  const headers = {
+    ...options.headers,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+
+  // Only add JSON content type when a body is being sent,
+  // or when the caller has explicitly provided it.
+  if (options.body !== undefined && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
+    headers,
   });
 
   const text = await response.text();
@@ -33,8 +42,17 @@ async function apiRequest(endpoint, options = {}) {
   }
 
   if (!response.ok) {
+    const message =
+      data.error ||
+      data.message ||
+      `Request failed with status ${response.status}`;
+
     throw new Error(
-      data.error || data.message || `HTTP ${response.status}`
+      response.status === 401
+        ? "401 Unauthorized: Your login token is missing, expired, or invalid. Please log in again."
+        : response.status === 403
+        ? "403 Forbidden: You do not have permission to access this resource."
+        : message
     );
   }
 
@@ -42,15 +60,13 @@ async function apiRequest(endpoint, options = {}) {
 }
 
 export const securityApi = {
-  
   // ALERTS
-  
-
   getAlerts: (status = "") =>
     apiRequest(
       `/api/alerts?page=0&size=100${
-        status ? `&status=${status}` : ""
-      }`
+        status ? `&status=${encodeURIComponent(status)}` : ""
+      }`,
+      { method: "GET" }
     ),
 
   acknowledgeAlert: (id) =>
@@ -68,16 +84,37 @@ export const securityApi = {
       method: "POST",
     }),
 
-  
-  // INCIDENT MANAGEMENT
-  
+  // ASSET INVENTORY
+  getAssets: () =>
+    apiRequest("/api/assets", {
+      method: "GET",
+    }),
 
+  // MANAGEMENT USERS
+  getManagementUsers: () =>
+    apiRequest("/api/management/users", {
+      method: "GET",
+    }),
+
+  // MANAGEMENT TEAMS
+  getManagementTeams: () =>
+    apiRequest("/api/management/teams", {
+      method: "GET",
+    }),
+
+  // INCIDENT MANAGEMENT
   getIncidents: (status = "") =>
     apiRequest(
       `/api/incidents?page=0&size=100${
-        status ? `&status=${status}` : ""
-      }`
+        status ? `&status=${encodeURIComponent(status)}` : ""
+      }`,
+      { method: "GET" }
     ),
+
+  getIncidentById: (id) =>
+    apiRequest(`/api/incidents/${id}`, {
+      method: "GET",
+    }),
 
   createIncident: (incident) =>
     apiRequest("/api/incidents", {
@@ -93,6 +130,14 @@ export const securityApi = {
       }),
     }),
 
+  assignIncidentTeam: (id, teamId) =>
+    apiRequest(`/api/incidents/${id}/team`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        teamId: Number(teamId),
+      }),
+    }),
+
   updateIncidentStatus: (id, status) =>
     apiRequest(`/api/incidents/${id}/status`, {
       method: "PATCH",
@@ -105,10 +150,17 @@ export const securityApi = {
       body: JSON.stringify({ resolutionNotes }),
     }),
 
-  
-  // HONEYPOT / MONITORING EVENTS
-  
+  getIncidentActivities: (id) =>
+    apiRequest(`/api/incidents/${id}/activities`, {
+      method: "GET",
+    }),
 
+  deleteIncident: (id) =>
+    apiRequest(`/api/incidents/${id}`, {
+      method: "DELETE",
+    }),
+
+  // MONITORING EVENTS
   getMonitoringEvents: (page = 0, size = 50, options = {}) =>
     apiRequest(
       `/api/monitor/events?page=${page}&size=${size}`,

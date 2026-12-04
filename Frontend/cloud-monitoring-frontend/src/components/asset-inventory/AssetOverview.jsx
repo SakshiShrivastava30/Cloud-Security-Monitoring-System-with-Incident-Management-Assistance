@@ -19,10 +19,8 @@ function AssetOverview({ assets = [] }) {
         </div>
       </div>
 
-      {/* Asset statistics cards */}
       <AssetStats assets={assets} />
 
-      {/* Asset risk distribution chart */}
       <div className="asset-overview-chart">
         <AssetRiskChart assets={assets} />
       </div>

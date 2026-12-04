@@ -1,9 +1,18 @@
 
+/* =========================================
+   SECURITY PAGES - MAIN LAYOUT
+========================================= */
+
 .security-page {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   color: #e8edf8;
   padding: 28px;
   min-height: 100%;
   background: #0b1120;
+  overflow-x: hidden;
 }
 
 .page-heading,
@@ -38,6 +47,10 @@
   letter-spacing: 2px;
 }
 
+/* =========================================
+   BUTTONS
+========================================= */
+
 .refresh-btn,
 .action-group button,
 .inline-control button,
@@ -49,6 +62,7 @@
   border-radius: 8px;
   cursor: pointer;
   font-weight: 600;
+  transition: background 0.2s ease;
 }
 
 .refresh-btn:hover,
@@ -57,14 +71,27 @@
   background: #1d4ed8;
 }
 
+.refresh-btn:disabled,
+.action-group button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   STATISTICS CARDS
+========================================= */
+
 .security-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 25px;
+  width: 100%;
 }
 
 .security-stat {
+  min-width: 0;
+  box-sizing: border-box;
   padding: 20px;
   background: #121c30;
   border: 1px solid #26334c;
@@ -91,11 +118,21 @@
   color: #fb923c;
 }
 
+/* =========================================
+   TABLE PANELS
+========================================= */
+
 .table-panel {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   background: #111b2e;
   border: 1px solid #26334c;
   border-radius: 13px;
   padding: 20px;
+  margin-bottom: 16px;
+  overflow: hidden;
 }
 
 .table-toolbar {
@@ -109,6 +146,7 @@
 
 .table-toolbar select,
 .incident-controls select {
+  max-width: 100%;
   background: #17243b;
   color: #e5e7eb;
   border: 1px solid #34445f;
@@ -116,50 +154,133 @@
   border-radius: 8px;
 }
 
+/* =========================================
+   TABLE LAYOUT - NO HORIZONTAL SCROLLBAR
+========================================= */
+
 .table-scroll {
-  overflow-x: auto;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: visible;
 }
 
 .security-table {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  table-layout: fixed;
   border-collapse: collapse;
-  min-width: 850px;
+  box-sizing: border-box;
+}
+
+.security-table th,
+.security-table td {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 14px 7px;
+  border-bottom: 1px solid #202e45;
+  text-align: left;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .security-table th {
   color: #8fa0ba;
-  text-align: left;
-  font-size: 12px;
-  padding: 14px;
+  font-size: 11px;
+  font-weight: 600;
   border-bottom: 1px solid #2b3850;
 }
 
 .security-table td {
-  padding: 15px 14px;
-  border-bottom: 1px solid #202e45;
-  font-size: 13px;
-  vertical-align: middle;
+  color: #e8edf8;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .security-table td strong {
   display: block;
   color: #f1f5f9;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .security-table td small {
   display: block;
   color: #8995ad;
   margin-top: 5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
+
+/* Alert table column widths */
+
+.security-table th:nth-child(1),
+.security-table td:nth-child(1) {
+  width: 16%;
+}
+
+.security-table th:nth-child(2),
+.security-table td:nth-child(2) {
+  width: 12%;
+}
+
+.security-table th:nth-child(3),
+.security-table td:nth-child(3) {
+  width: 8%;
+}
+
+.security-table th:nth-child(4),
+.security-table td:nth-child(4) {
+  width: 9%;
+}
+
+.security-table th:nth-child(5),
+.security-table td:nth-child(5) {
+  width: 8%;
+}
+
+.security-table th:nth-child(6),
+.security-table td:nth-child(6) {
+  width: 12%;
+}
+
+.security-table th:nth-child(7),
+.security-table td:nth-child(7) {
+  width: 10%;
+}
+
+.security-table th:nth-child(8),
+.security-table td:nth-child(8) {
+  width: 12%;
+}
+
+.security-table th:nth-child(9),
+.security-table td:nth-child(9) {
+  width: 13%;
+}
+
+/* =========================================
+   SEVERITY BADGES
+========================================= */
 
 .severity,
 .status-pill {
   display: inline-block;
-  padding: 5px 9px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 7px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.4;
   font-weight: 800;
-  white-space: nowrap;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .severity.critical {
@@ -182,6 +303,10 @@
   color: #5eead4;
 }
 
+/* =========================================
+   STATUS BADGES
+========================================= */
+
 .status-pill.new,
 .status-pill.open {
   background: #3d2b18;
@@ -200,21 +325,49 @@
   color: #5eead4;
 }
 
+/* =========================================
+   ACTION BUTTONS
+========================================= */
+
 .action-group {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
 }
 
 .action-group button {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   font-size: 11px;
-  padding: 7px 9px;
+  padding: 8px 5px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .action-group .secondary-action {
   background: #29364e;
   border-color: #40516d;
 }
+
+.action-group .secondary-action:hover {
+  background: #3a4b68;
+}
+
+.resolved-note {
+  color: #5eead4;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* =========================================
+   EMPTY STATE AND ERRORS
+========================================= */
 
 .empty-state {
   text-align: center;
@@ -231,6 +384,10 @@
   margin: 12px 0;
 }
 
+/* =========================================
+   INCIDENT MANAGEMENT
+========================================= */
+
 .incident-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -238,6 +395,7 @@
 }
 
 .incident-card {
+  min-width: 0;
   padding: 19px;
   background: #142037;
   border: 1px solid #2b3a55;
@@ -255,11 +413,16 @@
   font-size: 13px;
 }
 
+.incident-description {
+  overflow-wrap: anywhere;
+}
+
 .incident-meta {
   display: flex;
   justify-content: space-between;
   gap: 10px;
   margin: 14px 0;
+  flex-wrap: wrap;
 }
 
 .incident-controls {
@@ -271,12 +434,14 @@
 .inline-control {
   display: flex;
   gap: 8px;
+  min-width: 0;
 }
 
 .inline-control input,
 .incident-controls textarea {
   min-width: 0;
   width: 100%;
+  box-sizing: border-box;
   padding: 10px;
   background: #0b1426;
   color: white;
@@ -294,11 +459,13 @@
   border-color: #228263;
 }
 
-.resolved-note {
-  color: #5eead4;
-  font-size: 13px;
-  margin-top: 16px;
+.resolve-btn:hover {
+  background: #14543f;
 }
+
+/* =========================================
+   HONEYPOT MONITORING
+========================================= */
 
 .honeypot-banner {
   display: flex;
@@ -329,6 +496,44 @@
   white-space: nowrap;
 }
 
+/* =========================================
+   TABLET RESPONSIVE
+========================================= */
+
+@media (max-width: 1100px) {
+  .security-page {
+    padding: 18px;
+  }
+
+  .table-panel {
+    padding: 14px;
+  }
+
+  .security-table th,
+  .security-table td {
+    padding: 9px 4px;
+    font-size: 10px;
+  }
+
+  .security-table th {
+    font-size: 10px;
+  }
+
+  .security-table .severity,
+  .security-table .status-pill {
+    font-size: 9px;
+    padding: 4px;
+  }
+
+  .security-stat {
+    padding: 15px;
+  }
+}
+
+/* =========================================
+   SMALL SCREEN RESPONSIVE
+========================================= */
+
 @media (max-width: 900px) {
   .security-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -337,11 +542,26 @@
   .incident-grid {
     grid-template-columns: 1fr;
   }
+
+  .security-table th,
+  .security-table td {
+    padding: 7px 3px;
+    font-size: 9px;
+  }
+
+  .action-group button {
+    font-size: 9px;
+    padding: 6px 3px;
+  }
 }
+
+/* =========================================
+   MOBILE RESPONSIVE
+========================================= */
 
 @media (max-width: 560px) {
   .security-page {
-    padding: 16px;
+    padding: 12px;
   }
 
   .page-heading,
@@ -350,21 +570,62 @@
     flex-direction: column;
   }
 
+  .page-heading h1 {
+    font-size: 23px;
+  }
+
   .security-stats {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 9px;
   }
 
   .security-stat {
-    padding: 14px;
+    padding: 12px;
   }
 
   .security-stat strong {
     font-size: 23px;
   }
 
+  .table-panel {
+    padding: 9px;
+  }
+
+  .table-toolbar select {
+    width: 100%;
+  }
+
+  .security-table th,
+  .security-table td {
+    padding: 6px 2px;
+    font-size: 8px;
+  }
+
+  .security-table th {
+    font-size: 8px;
+  }
+
+  .security-table .severity,
+  .security-table .status-pill {
+    font-size: 8px;
+    padding: 3px;
+  }
+
+  .action-group button {
+    font-size: 8px;
+    padding: 5px 2px;
+  }
+
   .honeypot-banner {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .live-indicator {
+    margin-left: 0;
+  }
+
+  .incident-meta {
+    flex-direction: column;
   }
 }

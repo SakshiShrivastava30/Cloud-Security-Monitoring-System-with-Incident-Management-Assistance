@@ -203,4 +203,5 @@ public class Incident {
     public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
+    
 }

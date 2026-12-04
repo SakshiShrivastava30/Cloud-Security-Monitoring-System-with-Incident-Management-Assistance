@@ -1,0 +1,281 @@
+
+/* =========================================
+   CLOUD PROVIDER STATUS SECTION
+========================================= */
+
+.cloud-provider-section {
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  box-sizing: border-box;
+  background: #061a2b;
+  border: 1px solid #173b55;
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+
+/* Heading */
+
+.cloud-provider-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.cloud-provider-heading h2 {
+  margin: 0 0 6px;
+  color: #f8fafc;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.cloud-provider-heading p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   PROVIDER GRID
+========================================= */
+
+.cloud-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+/* =========================================
+   PROVIDER CARD
+========================================= */
+
+.cloud-provider-card {
+  position: relative;
+  min-width: 0;
+  padding: 20px 16px;
+  box-sizing: border-box;
+
+  background: #081f33;
+  border: 1px solid #173d58;
+  border-radius: 12px;
+
+  cursor: pointer;
+  outline: none;
+
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.cloud-provider-card:hover {
+  transform: translateY(-3px);
+  border-color: #22d3ee;
+  box-shadow: 0 6px 20px rgba(0, 217, 255, 0.08);
+}
+
+.cloud-provider-card:focus-visible {
+  border-color: #22d3ee;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25);
+}
+
+/* Provider Name */
+
+.cloud-provider-card h3 {
+  margin: 0 0 10px;
+  color: #f8fafc;
+  font-size: 21px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Resource Count */
+
+.provider-resource-count {
+  margin: 0 0 16px;
+  color: #94b8d6;
+  font-size: 13px;
+}
+
+/* =========================================
+   HEALTH PERCENTAGE
+========================================= */
+
+.provider-health-value {
+  display: block;
+  margin-bottom: 9px;
+  color: #f8fafc;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+/* Health Progress Bar */
+
+.provider-health-track {
+  width: 100%;
+  height: 9px;
+  margin: 0 0 13px;
+  overflow: hidden;
+
+  background: #18394f;
+  border-radius: 20px;
+}
+
+.provider-health-fill {
+  height: 100%;
+  border-radius: 20px;
+  background: #00d6a0;
+
+  transition: width 0.4s ease;
+}
+
+/* =========================================
+   PROVIDER STATUS COLORS
+========================================= */
+
+/* Healthy */
+
+.cloud-provider-card.healthy {
+  border-color: #17465a;
+}
+
+.cloud-provider-card.healthy .provider-health-fill {
+  background: #00d6a0;
+}
+
+.cloud-provider-card.healthy .provider-status {
+  color: #00dfaa;
+}
+
+/* Degraded */
+
+.cloud-provider-card.degraded {
+  border-color: #a87900;
+}
+
+.cloud-provider-card.degraded .provider-health-fill {
+  background: #ffbd24;
+}
+
+.cloud-provider-card.degraded .provider-status {
+  color: #ffbd24;
+}
+
+/* Critical */
+
+.cloud-provider-card.critical {
+  border-color: #a83242;
+}
+
+.cloud-provider-card.critical .provider-health-fill {
+  background: #ff4c5b;
+}
+
+.cloud-provider-card.critical .provider-status {
+  color: #ff5964;
+}
+
+/* Unknown */
+
+.cloud-provider-card.unknown .provider-status {
+  color: #94a3b8;
+}
+
+/* =========================================
+   STATUS LABEL
+========================================= */
+
+.provider-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.provider-status i {
+  display: inline-block;
+  flex-shrink: 0;
+
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Health unavailable */
+
+.provider-health-unavailable {
+  margin: 10px 0 13px;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+/* =========================================
+   LOADING / EMPTY / ERROR
+========================================= */
+
+.provider-message {
+  padding: 18px 0;
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.provider-error {
+  padding: 12px;
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.2);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1000px) {
+  .cloud-provider-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .cloud-provider-section {
+    padding: 15px;
+  }
+
+  .cloud-provider-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .cloud-provider-card {
+    padding: 17px;
+  }
+
+  .cloud-provider-card h3 {
+    font-size: 19px;
+  }
+
+  .cloud-provider-heading h2 {
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 380px) {
+  .cloud-provider-section {
+    padding: 12px;
+  }
+
+  .cloud-provider-card {
+    padding: 14px;
+  }
+}

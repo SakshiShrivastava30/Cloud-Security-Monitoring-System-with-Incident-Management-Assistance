@@ -283,4 +283,144 @@
   .sam-stat-card {
     padding: 13px;
   }
+
+/* INCIDENT MANAGEMENT - HEADER */
+
+.incident-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.incident-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.incident-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.incident-filters input,
+.incident-filters select {
+  min-width: 145px;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.incident-filters input {
+  min-width: 190px;
+}
+
+.incident-form-panel {
+  margin-bottom: 24px;
+}
+
+/* RECOMMENDED TEAM */
+
+.recommendation-box {
+  margin: 12px 0;
+  padding: 13px;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  border-radius: 9px;
+  background: rgba(59, 130, 246, 0.07);
+}
+
+.recommendation-box strong {
+  display: block;
+  margin-bottom: 7px;
+}
+
+.recommendation-box p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ACTIVITY HISTORY */
+
+.activity-section {
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.activity-toggle {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.activity-toggle:hover {
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.activity-list {
+  margin-top: 12px;
+}
+
+.activity-item {
+  padding: 13px;
+  margin-bottom: 10px;
+  border-left: 3px solid #3b82f6;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.activity-item strong {
+  display: block;
+  font-size: 13px;
+}
+
+.activity-item p {
+  margin: 7px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.activity-item small {
+  opacity: 0.7;
+}
+
+/* SUCCESS MESSAGE */
+
+.success-message {
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+  background: rgba(34, 197, 94, 0.12);
+  color: #16a34a;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+  .incident-header-actions,
+  .incident-filters {
+    width: 100%;
+  }
+
+  .incident-filters input,
+  .incident-filters select {
+    width: 100%;
+  }
+
+  .incident-toolbar {
+    align-items: stretch;
+  }
+}
+
 }

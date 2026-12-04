@@ -535,6 +535,7 @@
   margin-top: 6px;
 }
 
+
 /* ================= CHARTS ================= */
 
 .cm-grid-top {
@@ -542,6 +543,15 @@
   grid-template-columns: 1.5fr 1fr 1fr;
   gap: 12px;
   margin-bottom: 12px;
+
+  /* Keep each card at its own content height */
+  align-items: start;
+}
+
+.cm-grid-top > * {
+  min-width: 0;
+  min-height: 0;
+  align-self: start;
 }
 
 .cm-grid-bottom {
@@ -549,10 +559,12 @@
   grid-template-columns: 1.3fr 1fr 1fr;
   gap: 12px;
   margin-bottom: 12px;
+  align-items: start;
 }
 
 .cm-panel {
   min-width: 0;
+  height: fit-content;
   border: 1px solid var(--border);
   border-radius: 9px;
   background: linear-gradient(135deg, #041a2b, #021321);
@@ -672,6 +684,7 @@
 .cm-legend-row b {
   font-weight: 500;
 }
+
 
 /* ================= SECURITY FEED ================= */
 
@@ -1189,4 +1202,40 @@
     width: 35px;
     height: 35px;
   }
+}
+/* Live Security Feed height and internal scrolling */
+
+.cm-grid-top {
+  align-items: start;
+}
+
+.cm-grid-top > .security-feed {
+  align-self: start;
+  height: 390px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.security-feed {
+  min-width: 0;
+  min-height: 0;
+}
+
+.security-feed-header {
+  flex-shrink: 0;
+}
+
+.security-feed-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #29465f transparent;
+}
+
+.security-feed-item {
+  overflow-wrap: anywhere;
 }

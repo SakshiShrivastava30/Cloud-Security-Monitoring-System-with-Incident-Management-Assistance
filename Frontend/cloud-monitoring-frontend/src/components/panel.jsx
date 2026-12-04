@@ -7,7 +7,14 @@ function Panel({
   className = "",
 }) {
   return (
-    <section className={`cm-panel ${className}`}>
+    <section
+      className={`cm-panel ${className}`}
+      style={{
+        height: "fit-content",
+        minHeight: 0,
+        alignSelf: "start",
+      }}
+    >
       <div className="cm-panel-heading">
         <h3>{title}</h3>
 
@@ -22,7 +29,14 @@ function Panel({
         )}
       </div>
 
-      <div className="cm-panel-content">
+      <div
+        className="cm-panel-content"
+        style={{
+          height: "auto",
+          minHeight: 0,
+          flex: "0 1 auto",
+        }}
+      >
         {children}
       </div>
     </section>

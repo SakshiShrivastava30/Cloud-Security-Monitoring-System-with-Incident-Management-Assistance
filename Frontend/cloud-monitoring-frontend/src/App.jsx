@@ -50,6 +50,8 @@ const initialIncidents = [
   },
 ];
 
+const VALID_PROVIDERS = ["All", "AWS", "Azure", "GCP"];
+
 function getUserRole(token) {
   if (!token) return "Viewer";
 
@@ -61,9 +63,7 @@ function getUserRole(token) {
 
     const payload = JSON.parse(atob(base64Payload));
 
-    const tokenRole = String(
-      payload.role || "VIEWER"
-    )
+    const tokenRole = String(payload.role || "VIEWER")
       .toUpperCase()
       .replace(/^ROLE_/, "");
 
@@ -78,13 +78,18 @@ function getUserRole(token) {
 }
 
 function App() {
-  const [token, setToken] = useState(() =>
-    sessionStorage.getItem("token")
+  const [token, setToken] = useState(
+    () =>
+      sessionStorage.getItem("token") ||
+      sessionStorage.getItem("jwtToken")
   );
 
   const [activeModule, setActiveModule] = useState(
     "Dashboard / Overview"
   );
+
+  const [selectedAssetProvider, setSelectedAssetProvider] =
+    useState("All");
 
   const [search, setSearch] = useState("");
   const [notifications, setNotifications] = useState(3);
@@ -100,15 +105,30 @@ function App() {
     sessionStorage.setItem("token", jwtToken);
     setToken(jwtToken);
     setActiveModule("Dashboard / Overview");
+    setSelectedAssetProvider("All");
   };
 
   const handleLogout = () => {
     sessionStorage.removeItem("token");
+    sessionStorage.removeItem("jwtToken");
+
     setToken(null);
     setActiveModule("Dashboard / Overview");
+    setSelectedAssetProvider("All");
   };
 
-  const handleOpenModule = (moduleName) => {
+  const handleOpenModule = (moduleName, provider = "All") => {
+    console.log("Opening module:", moduleName);
+    console.log("Selected provider:", provider);
+
+    if (moduleName === "Asset Inventory") {
+      const normalizedProvider = VALID_PROVIDERS.includes(provider)
+        ? provider
+        : "All";
+
+      setSelectedAssetProvider(normalizedProvider);
+    }
+
     setActiveModule(moduleName);
     setSearch("");
 
@@ -123,19 +143,13 @@ function App() {
   };
 
   const handleGetAssistance = (incident) => {
-    console.log(
-      "Selected incident for assistance:",
-      incident
-    );
-
+    console.log("Selected incident for assistance:", incident);
     handleOpenModule("Incident Assistance");
   };
 
   if (!token) {
     return (
-      <AuthPage
-        onAuthenticated={handleAuthenticated}
-      />
+      <AuthPage onAuthenticated={handleAuthenticated} />
     );
   }
 
@@ -171,13 +185,10 @@ function App() {
         />
 
         <main className="cm-main">
-
           {/* DASHBOARD */}
-
           {activeModule === "Dashboard / Overview" && (
             <>
               <DashboardStats
-                incidents={incidents}
                 onOpenModule={handleOpenModule}
               />
 
@@ -196,44 +207,40 @@ function App() {
           )}
 
           {/* ASSET INVENTORY */}
-
           {activeModule === "Asset Inventory" && (
-            <AssetInventoryPage />
+            <AssetInventoryPage
+              key={selectedAssetProvider}
+              initialProvider={selectedAssetProvider}
+            />
           )}
 
           {/* ALERT ENGINE */}
-
           {activeModule === "Alert Engine" && (
             <AlertsPage />
           )}
 
           {/* INCIDENT MANAGEMENT */}
-
           {activeModule === "Incident Management" && (
             <IncidentsPage />
           )}
 
           {/* HONEYPOT MONITORING */}
-
           {activeModule === "Honeypot Monitoring" && (
             <HoneypotPage />
           )}
 
-          {/* USER MANAGEMENT */}
-
+          {/* USER & TEAM MANAGEMENT */}
           {activeModule === "User & Team Management" &&
             role === "Admin" && (
               <Management />
             )}
 
           {/* SYSTEM ACTIVITY MONITORING */}
-
           {activeModule === "System Activity Monitoring" && (
             <SystemActivityPage />
           )}
 
           {/* ADMIN RESTRICTION */}
-
           {activeModule === "User & Team Management" &&
             role !== "Admin" && (
               <section className="cm-module-page">
@@ -246,18 +253,15 @@ function App() {
             )}
 
           {/* OTHER MODULES */}
-
           {!implementedModules.includes(activeModule) && (
             <section className="cm-module-page">
               <h1>{activeModule}</h1>
-
               <p>
                 This module is not connected yet.
                 Its functionality is still pending.
               </p>
             </section>
           )}
-
         </main>
       </div>
     </div>

@@ -4,7 +4,6 @@ import { securityApi } from "../services/securityApi";
 
 const modules = [
   ["♟", "User & Team Management", "blue"],
-  ["◎", "Threat Intelligence", "blue"],
   ["⚠", "Incident Management", "red"],
   ["⚡", "Alert Engine", "cyan"],
   ["◈", "Honeypot Monitoring", "red"],
@@ -16,7 +15,6 @@ const modules = [
   ["⬡", "Compliance Manager", "cyan"],
   ["▦", "Audit Trail", "purple"],
   ["▤", "Report Generator", "purple"],
-  ["▧", "Notification Service", "cyan"],
   ["▤", "Risk Scoring Engine", "orange"],
   ["⬡", "Knowledge Base", "red"],
   ["⚙", "Settings & Configuration", "purple"],

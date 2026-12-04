@@ -1,19 +1,40 @@
 
 import React from "react";
 
+function normalizePatchStatus(status) {
+  const value = String(status || "").trim().toLowerCase();
+
+  if (
+    ["updated", "patched", "up-to-date", "up to date"].includes(value)
+  ) {
+    return "Patched";
+  }
+
+  if (["outdated", "unpatched", "vulnerable"].includes(value)) {
+    return "Outdated";
+  }
+
+  if (["pending", "patch pending"].includes(value)) {
+    return "Pending";
+  }
+
+  return value;
+}
+
 function AssetStats({ assets = [] }) {
   const totalAssets = assets.length;
 
   const criticalAssets = assets.filter(
-    (asset) => asset.criticality === "Critical"
+    (asset) =>
+      String(asset.criticality || "").toLowerCase() === "critical"
   ).length;
 
   const unpatchedAssets = assets.filter(
-    (asset) => asset.patchStatus === "Outdated"
+    (asset) => normalizePatchStatus(asset.patchStatus) === "Outdated"
   ).length;
 
   const highRiskAssets = assets.filter(
-    (asset) => asset.riskScore >= 70
+    (asset) => Number(asset.riskScore) >= 70
   ).length;
 
   const stats = [

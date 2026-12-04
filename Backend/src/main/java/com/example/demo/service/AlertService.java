@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.OffsetDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
@@ -30,6 +29,7 @@ public class AlertService {
     private static final double CPU_THRESHOLD = 150.0;
     private static final double MEMORY_THRESHOLD = 30.0;
     private static final int SUSTAINED_MINUTES = 3;
+    private static final long DEDUPLICATION_WINDOW_SECONDS = 300;
 
     private final AlertRepository alertRepository;
     private final AssetRepository assetRepository;
@@ -140,6 +140,7 @@ public class AlertService {
                 eventTime
         );
 
+        // Prevent duplicate alert creation.
         if (alertRepository.existsByDeduplicationKey(deduplicationKey)) {
             return Optional.empty();
         }
@@ -306,12 +307,20 @@ public class AlertService {
         });
     }
 
+    /**
+     * Creates a deduplication key for each alert rule.
+     *
+     * Suspicious file activity:
+     * Same agent + same rule + same 5-minute time bucket
+     * produces only one alert.
+     */
     private String createDeduplicationKey(
             String ruleCode,
             MonitorEvent event,
             OffsetDateTime eventTime
     ) {
 
+        // Honeypot repeated IP deduplication.
         if (ruleCode.equals("HONEYPOT_REPEATED_IP")) {
 
             String ipHash = sha256(
@@ -320,12 +329,13 @@ public class AlertService {
                             : event.getSourceIp()
             );
 
-            long bucket = eventTime.truncatedTo(ChronoUnit.MINUTES)
-                    .toEpochSecond() / 300;
+            long bucket = eventTime.toEpochSecond()
+                    / DEDUPLICATION_WINDOW_SECONDS;
 
             return ruleCode + ":" + ipHash + ":" + bucket;
         }
 
+        // Sustained CPU and memory alert deduplication.
         if (ruleCode.equals("HIGH_PROCESS_CPU")
                 || ruleCode.equals("HIGH_PROCESS_MEMORY")) {
 
@@ -337,14 +347,45 @@ public class AlertService {
             String identity = String.valueOf(event.getAgentId())
                     + ":" + String.valueOf(processName);
 
-            long bucket = eventTime.toEpochSecond() / 300;
+            long bucket = eventTime.toEpochSecond()
+                    / DEDUPLICATION_WINDOW_SECONDS;
 
             return ruleCode + ":" + sha256(identity) + ":" + bucket;
         }
 
+        // Suspicious file activity deduplication.
+        if (ruleCode.equals("SUSPICIOUS_FILE_ACTIVITY")) {
+
+            String identity = event.getAgentId();
+
+            if (identity == null || identity.isBlank()) {
+                identity = event.getSourceIp();
+            }
+
+            if (identity == null || identity.isBlank()) {
+                identity = event.getDomain();
+            }
+
+            // Do not suppress events without a reliable identity.
+            if (identity == null || identity.isBlank()) {
+                return ruleCode + ":" + event.getId();
+            }
+
+            long bucket = eventTime.toEpochSecond()
+                    / DEDUPLICATION_WINDOW_SECONDS;
+
+            return ruleCode + ":"
+                    + sha256(identity.trim())
+                    + ":" + bucket;
+        }
+
+        // Default: one alert per monitoring event.
         return ruleCode + ":" + event.getId();
     }
 
+    /**
+     * Generates SHA-256 hash.
+     */
     private String sha256(String value) {
 
         try {

@@ -17,27 +17,25 @@ const COLORS = {
 
 function AssetRiskChart({ assets = [] }) {
   const riskData = [
-    {
-      name: "Critical",
-      value: assets.filter((asset) => asset.riskScore >= 85).length,
-    },
-    {
-      name: "High",
-      value: assets.filter(
-        (asset) => asset.riskScore >= 70 && asset.riskScore < 85
-      ).length,
-    },
-    {
-      name: "Medium",
-      value: assets.filter(
-        (asset) => asset.riskScore >= 40 && asset.riskScore < 70
-      ).length,
-    },
-    {
-      name: "Low",
-      value: assets.filter((asset) => asset.riskScore < 40).length,
-    },
+    { name: "Critical", value: 0 },
+    { name: "High", value: 0 },
+    { name: "Medium", value: 0 },
+    { name: "Low", value: 0 },
   ];
+
+  assets.forEach((asset) => {
+    const score = Number(asset.riskScore) || 0;
+
+    if (score >= 85) {
+      riskData[0].value++;
+    } else if (score >= 70) {
+      riskData[1].value++;
+    } else if (score >= 40) {
+      riskData[2].value++;
+    } else {
+      riskData[3].value++;
+    }
+  });
 
   const totalAssets = assets.length;
 
@@ -64,7 +62,7 @@ function AssetRiskChart({ assets = [] }) {
             <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie
-                  data={riskData}
+                  data={riskData.filter((item) => item.value > 0)}
                   dataKey="value"
                   nameKey="name"
                   cx="50%"
@@ -73,12 +71,14 @@ function AssetRiskChart({ assets = [] }) {
                   outerRadius={95}
                   paddingAngle={3}
                 >
-                  {riskData.map((entry) => (
-                    <Cell
-                      key={entry.name}
-                      fill={COLORS[entry.name]}
-                    />
-                  ))}
+                  {riskData
+                    .filter((item) => item.value > 0)
+                    .map((entry) => (
+                      <Cell
+                        key={entry.name}
+                        fill={COLORS[entry.name]}
+                      />
+                    ))}
                 </Pie>
 
                 <Tooltip />
@@ -89,11 +89,16 @@ function AssetRiskChart({ assets = [] }) {
 
           <div className="asset-risk-legend">
             {riskData.map((item) => (
-              <div className="asset-risk-legend-item" key={item.name}>
+              <div
+                className="asset-risk-legend-item"
+                key={item.name}
+              >
                 <div className="asset-risk-legend-label">
                   <span
                     className="asset-risk-dot"
-                    style={{ backgroundColor: COLORS[item.name] }}
+                    style={{
+                      backgroundColor: COLORS[item.name],
+                    }}
                   />
                   <span>{item.name} Risk</span>
                 </div>

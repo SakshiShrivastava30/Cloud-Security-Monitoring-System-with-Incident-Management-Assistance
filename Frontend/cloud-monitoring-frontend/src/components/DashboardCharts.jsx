@@ -1,157 +1,556 @@
 
+import { useEffect, useMemo, useState } from "react";
+
 import Panel from "./panel";
 import SecurityFeed from "./SecurityFeed";
 
-function MiniChart() {
-  const series = [
-    {
-      color: "#ff4149",
-      points:
-        "0,112 25,105 50,100 75,88 100,83 125,67 150,80 175,91 200,72 225,50 250,12 275,2 300,24 325,48 350,39 375,53 400,70 425,76 450,66 475,78 500,91 525,82 550,93",
-    },
-    {
-      color: "#ffbd13",
-      points:
-        "0,124 25,121 50,117 75,112 100,114 125,106 150,119 175,114 200,102 225,106 250,96 275,100 300,111 325,119 350,113 375,115 400,108 425,114 450,120 475,114 500,118 525,111 550,117",
-    },
-    {
-      color: "#129bff",
-      points:
-        "0,142 25,139 50,142 75,136 100,141 125,134 150,140 175,138 200,144 225,135 250,125 275,130 300,139 325,143 350,135 375,141 400,136 425,142 450,140 475,145 500,138 525,142 550,138",
-    },
-  ];
+const API =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+
+const SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+
+const SEVERITY_COLORS = {
+  CRITICAL: "#ff343c",
+  HIGH: "#ff8a00",
+  MEDIUM: "#ffd21a",
+  LOW: "#168dff",
+};
+
+function normalizeSeverity(value) {
+  const severity = String(value || "").trim().toUpperCase();
+  return SEVERITIES.includes(severity) ? severity : null;
+}
+
+async function fetchAllPages(endpoint, listKey) {
+  const token =
+    sessionStorage.getItem("token") ||
+    sessionStorage.getItem("jwtToken") ||
+    localStorage.getItem("token") ||
+    "";
+
+  const headers = token
+    ? {
+        Authorization: `Bearer ${token.replace(/^Bearer\s+/i, "")}`,
+      }
+    : {};
+
+  const allRecords = [];
+
+  let page = 0;
+  let totalPages = 1;
+
+  while (page < totalPages) {
+    const response = await fetch(
+      `${API}${endpoint}?page=${page}&size=200`,
+      { headers }
+    );
+
+    if (!response.ok) {
+      throw new Error(`${endpoint} returned HTTP ${response.status}`);
+    }
+
+    const result = await response.json();
+
+    const records = Array.isArray(result)
+      ? result
+      : result?.[listKey] || result?.content || result?.data || [];
+
+    allRecords.push(...records);
+
+    totalPages = Number(result?.totalPages ?? 1);
+    page++;
+  }
+
+  return allRecords;
+}
+
+function createSeverityCounts(records, fieldSelector) {
+  const counts = {
+    CRITICAL: 0,
+    HIGH: 0,
+    MEDIUM: 0,
+    LOW: 0,
+  };
+
+  records.forEach((record) => {
+    const severity = normalizeSeverity(fieldSelector(record));
+
+    if (severity) {
+      counts[severity]++;
+    }
+  });
+
+  return counts;
+}
+
+function createLastSevenDays(alerts) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const days = [];
+
+  for (let index = 6; index >= 0; index--) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - index);
+
+    days.push({
+      date,
+      label: date.toLocaleDateString("en-IN", {
+        weekday: "short",
+      }),
+      count: 0,
+    });
+  }
+
+  alerts.forEach((alert) => {
+    const timestamp = alert.eventTimestamp || alert.createdAt;
+
+    if (!timestamp) return;
+
+    const alertDate = new Date(timestamp);
+
+    if (Number.isNaN(alertDate.getTime())) return;
+
+    alertDate.setHours(0, 0, 0, 0);
+
+    const matchingDay = days.find(
+      (day) => day.date.getTime() === alertDate.getTime()
+    );
+
+    if (matchingDay) {
+      matchingDay.count++;
+    }
+  });
+
+  return days;
+}
+
+function TrendChart({ alerts }) {
+  const days = useMemo(
+    () => createLastSevenDays(alerts),
+    [alerts]
+  );
+
+  const maxValue = Math.max(
+    1,
+    ...days.map((day) => day.count)
+  );
+
+  const points = days
+    .map((day, index) => {
+      const x = 30 + index * 80;
+      const y = 140 - (day.count / maxValue) * 105;
+
+      return `${x},${y}`;
+    })
+    .join(" ");
 
   return (
-    <svg viewBox="0 0 550 190" className="cm-chart">
-      {[20, 50, 80, 110, 140, 170].map((y) => (
+    <svg
+      viewBox="0 0 540 185"
+      style={{
+        display: "block",
+        width: "100%",
+        height: "auto",
+      }}
+    >
+      {[25, 65, 105, 145].map((y) => (
         <line
           key={y}
-          x1="0"
+          x1="15"
           y1={y}
-          x2="550"
+          x2="525"
           y2={y}
           stroke="#123149"
           strokeWidth="1"
         />
       ))}
 
-      {[0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550].map(
-        (x) => (
-          <line
-            key={x}
-            x1={x}
-            y1="15"
-            x2={x}
-            y2="170"
-            stroke="#102b41"
-            strokeWidth="1"
-          />
-        )
-      )}
+      <polyline
+        points={points}
+        fill="none"
+        stroke="#ff4149"
+        strokeWidth="3"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
 
-      {series.map((line) => (
-        <polyline
-          key={line.color}
-          points={line.points}
-          transform="translate(0 18)"
-          fill="none"
-          stroke={line.color}
-          strokeWidth="2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      ))}
+      {days.map((day, index) => {
+        const x = 30 + index * 80;
+        const y = 140 - (day.count / maxValue) * 105;
 
-      {[
-        "00:00",
-        "04:00",
-        "08:00",
-        "12:00",
-        "16:00",
-        "20:00",
-        "24:00",
-      ].map((time, i) => (
-        <text
-          key={time}
-          x={i * 91}
-          y="187"
-          fill="#91a9c4"
-          fontSize="10"
-        >
-          {time}
-        </text>
-      ))}
+        return (
+          <g key={day.date.toISOString()}>
+            <circle
+              cx={x}
+              cy={y}
+              r="5"
+              fill="#ff4149"
+            />
+
+            <text
+              x={x}
+              y="176"
+              fill="#91a9c4"
+              fontSize="12"
+              textAnchor="middle"
+            >
+              {day.label}
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }
 
-function SeverityChart() {
-  const legend = [
-    ["#ff343c", "Critical", "4 (14%)"],
-    ["#ff8a00", "High", "8 (29%)"],
-    ["#ffd21a", "Medium", "10 (36%)"],
-    ["#168dff", "Low", "6 (21%)"],
-  ];
+function SeverityLegend({ counts, total, label = "Alerts" }) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gap: "12px",
+        width: "100%",
+      }}
+    >
+      {SEVERITIES.map((severity) => {
+        const count = counts[severity];
+
+        const percentage = total
+          ? Math.round((count / total) * 100)
+          : 0;
+
+        return (
+          <div
+            key={severity}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "9px",
+              color: "#cbd5e1",
+              fontSize: "13px",
+            }}
+          >
+            <i
+              style={{
+                width: "9px",
+                height: "9px",
+                flexShrink: 0,
+                borderRadius: "50%",
+                background: SEVERITY_COLORS[severity],
+              }}
+            />
+
+            <span style={{ flex: 1 }}>{severity}</span>
+
+            <strong>
+              {count} ({percentage}%)
+            </strong>
+          </div>
+        );
+      })}
+
+      <span
+        style={{
+          color: "#64748b",
+          fontSize: "11px",
+          marginTop: "3px",
+        }}
+      >
+        Total {label}: {total}
+      </span>
+    </div>
+  );
+}
+
+function SeverityChart({ counts, total }) {
+  let currentPercentage = 0;
+
+  const gradientParts = SEVERITIES.map((severity) => {
+    const percentage = total
+      ? (counts[severity] / total) * 100
+      : 0;
+
+    const start = currentPercentage;
+    currentPercentage += percentage;
+
+    return `${SEVERITY_COLORS[severity]} ${start}% ${currentPercentage}%`;
+  });
+
+  const background = total
+    ? `conic-gradient(${gradientParts.join(", ")})`
+    : "#243247";
 
   return (
-    <div className="cm-severity-content">
-      <div className="cm-donut">
-        <div>
-          <strong>28</strong>
-          <span>Total</span>
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "28px",
+        flexWrap: "wrap",
+        padding: "12px 0",
+      }}
+    >
+      <div
+        style={{
+          width: "150px",
+          height: "150px",
+          flexShrink: 0,
+          borderRadius: "50%",
+          background,
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        <div
+          style={{
+            width: "105px",
+            height: "105px",
+            borderRadius: "50%",
+            background: "#101d2d",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#fff",
+          }}
+        >
+          <strong style={{ fontSize: "27px" }}>
+            {total}
+          </strong>
+
+          <span
+            style={{
+              color: "#94a3b8",
+              fontSize: "12px",
+            }}
+          >
+            Incidents
+          </span>
         </div>
       </div>
 
-      <div className="cm-legend">
-        {legend.map(([color, label, value]) => (
-          <div className="cm-legend-row" key={label}>
-            <i style={{ background: color }} />
-            <span>{label}</span>
-            <b>{value}</b>
-          </div>
-        ))}
+      <div style={{ minWidth: "145px", flex: 1 }}>
+        <SeverityLegend
+          counts={counts}
+          total={total}
+          label="Incidents"
+        />
       </div>
     </div>
   );
 }
 
 function DashboardCharts({ onOpenModule }) {
+  const [alerts, setAlerts] = useState([]);
+  const [incidents, setIncidents] = useState([]);
+
+  const [loadingAlerts, setLoadingAlerts] = useState(true);
+  const [loadingIncidents, setLoadingIncidents] = useState(true);
+
+  const [alertError, setAlertError] = useState("");
+  const [incidentError, setIncidentError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadDashboardData() {
+      const [alertResult, incidentResult] = await Promise.allSettled([
+        fetchAllPages("/api/alerts", "alerts"),
+        fetchAllPages("/api/incidents", "incidents"),
+      ]);
+
+      if (!active) return;
+
+      if (alertResult.status === "fulfilled") {
+        setAlerts(alertResult.value);
+        setAlertError("");
+      } else {
+        setAlertError(
+          alertResult.reason?.message || "Unable to load alerts."
+        );
+      }
+
+      if (incidentResult.status === "fulfilled") {
+        setIncidents(incidentResult.value);
+        setIncidentError("");
+      } else {
+        setIncidentError(
+          incidentResult.reason?.message || "Unable to load incidents."
+        );
+      }
+
+      setLoadingAlerts(false);
+      setLoadingIncidents(false);
+    }
+
+    loadDashboardData();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const alertCounts = useMemo(
+    () =>
+      createSeverityCounts(
+        alerts,
+        (alert) => alert.severity
+      ),
+    [alerts]
+  );
+
+  const incidentCounts = useMemo(
+    () =>
+      createSeverityCounts(
+        incidents,
+        (incident) => incident.priority || incident.severity
+      ),
+    [incidents]
+  );
+
+  const incidentTotal = Object.values(incidentCounts).reduce(
+    (sum, value) => sum + value,
+    0
+  );
+
+  const alertTotal = alerts.length;
+
   return (
     <div className="cm-grid-top">
-      {/* Security Threat Activity */}
+
+      {/* SECURITY THREAT ACTIVITY */}
       <Panel title="Security Threat Activity">
-        <div className="cm-chart-legend">
-          <span>
-            <i style={{ background: "#ff4149" }} />
-            Critical
-          </span>
+        <button
+          type="button"
+          onClick={() => onOpenModule?.("Threat Intelligence")}
+          title="Open Threat Intelligence"
+          style={{
+            display: "block",
+            width: "100%",
+            border: 0,
+            padding: 0,
+            background: "transparent",
+            color: "inherit",
+            cursor: "pointer",
+            textAlign: "left",
+          }}
+        >
+          <div style={{ marginBottom: "12px" }}>
+            <strong
+              style={{
+                color: "#f1f5f9",
+                fontSize: "25px",
+              }}
+            >
+              {loadingAlerts ? "..." : alertTotal}
+            </strong>
 
-          <span>
-            <i style={{ background: "#ff8a00" }} />
-            High
-          </span>
+            <span
+              style={{
+                color: "#94a3b8",
+                marginLeft: "8px",
+                fontSize: "12px",
+              }}
+            >
+              Generated alerts
+            </span>
+          </div>
 
-          <span>
-            <i style={{ background: "#ffd21a" }} />
-            Medium
-          </span>
+          {loadingAlerts ? (
+            <p style={{ color: "#94a3b8" }}>
+              Loading threat activity...
+            </p>
+          ) : (
+            <>
+              <TrendChart alerts={alerts} />
 
-          <span>
-            <i style={{ background: "#168dff" }} />
-            Low
-          </span>
-        </div>
+              <SeverityLegend
+                counts={alertCounts}
+                total={alertTotal}
+                label="Alerts"
+              />
+            </>
+          )}
 
-        <MiniChart />
+          {alertError && (
+            <p
+              style={{
+                color: "#f87171",
+                fontSize: "12px",
+              }}
+            >
+              {alertError}
+            </p>
+          )}
+
+          <p
+            style={{
+              color: "#67e8f9",
+              fontSize: "12px",
+              marginTop: "14px",
+            }}
+          >
+            Click to open Threat Intelligence →
+          </p>
+        </button>
       </Panel>
 
-      {/* Incidents by Severity */}
+      {/* INCIDENTS BY SEVERITY */}
       <Panel title="Incidents by Severity">
-        <SeverityChart />
+        <button
+          type="button"
+          onClick={() => onOpenModule?.("Incident Management")}
+          title="Open Incident Management"
+          style={{
+            display: "block",
+            width: "100%",
+            border: 0,
+            padding: 0,
+            background: "transparent",
+            color: "inherit",
+            cursor: "pointer",
+            textAlign: "left",
+          }}
+        >
+          {loadingIncidents ? (
+            <p style={{ color: "#94a3b8" }}>
+              Loading incident severity...
+            </p>
+          ) : (
+            <SeverityChart
+              counts={incidentCounts}
+              total={incidentTotal}
+            />
+          )}
+
+          {incidentError && (
+            <p
+              style={{
+                color: "#f87171",
+                fontSize: "12px",
+              }}
+            >
+              {incidentError}
+            </p>
+          )}
+
+          <p
+            style={{
+              color: "#67e8f9",
+              fontSize: "12px",
+              marginTop: "10px",
+            }}
+          >
+            Click to open Incident Management →
+          </p>
+        </button>
       </Panel>
 
-      {/* Single working Live Security Feed */}
+      {/* LIVE SECURITY FEED */}
       <SecurityFeed onOpenModule={onOpenModule} />
+
     </div>
   );
 }

@@ -15,12 +15,23 @@ const emptyUser = {
 const emptyTeam = {
   name: "",
   description: "",
+  specialization: "GENERAL",
 };
+
+const specializations = [
+  { value: "HONEYPOT", label: "Honeypot Security" },
+  { value: "IDENTITY_ACCESS", label: "Identity & Access Security" },
+  { value: "NETWORK_SECURITY", label: "Network Security" },
+  { value: "ENDPOINT_SECURITY", label: "Endpoint Security" },
+  { value: "INFRASTRUCTURE", label: "Infrastructure Security" },
+  { value: "GENERAL", label: "General Security" },
+];
 
 function getToken() {
   return (
     sessionStorage.getItem("token") ||
     sessionStorage.getItem("jwt") ||
+    sessionStorage.getItem("jwtToken") ||
     sessionStorage.getItem("accessToken") ||
     localStorage.getItem("token") ||
     ""
@@ -46,27 +57,26 @@ export default function Management() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // API request helper
   async function apiRequest(endpoint, options = {}) {
     const token = getToken();
 
     if (!token) {
-      throw new Error(
-        "JWT token not found. Please login again."
-      );
+      throw new Error("JWT token not found. Please login again.");
     }
 
-    const response = await fetch(`${API_URL}/api/management${endpoint}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        ...options.headers,
-      },
-    });
+    const response = await fetch(
+      `${API_URL}/api/management${endpoint}`,
+      {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          ...options.headers,
+        },
+      }
+    );
 
     const text = await response.text();
-
     let data = null;
 
     try {
@@ -79,14 +89,15 @@ export default function Management() {
       throw new Error(
         typeof data === "string"
           ? data
-          : data?.message || `Request failed: ${response.status}`
+          : data?.message || data?.error ||
+            `Request failed: ${response.status}`
       );
     }
 
     return data;
   }
 
-  // Fetch users and teams
+  // Load users and teams
   async function fetchData() {
     try {
       setLoading(true);
@@ -199,7 +210,7 @@ export default function Management() {
     }
   }
 
-  // Create or update team
+  // Create or update team, including specialization
   async function handleTeamSubmit(e) {
     e.preventDefault();
 
@@ -207,17 +218,23 @@ export default function Management() {
       setError("");
       setSuccess("");
 
+      const payload = {
+        name: teamForm.name.trim(),
+        description: teamForm.description.trim(),
+        specialization: teamForm.specialization,
+      };
+
       if (editingTeamId) {
         await apiRequest(`/teams/${editingTeamId}`, {
           method: "PUT",
-          body: JSON.stringify(teamForm),
+          body: JSON.stringify(payload),
         });
 
-        setSuccess("Team updated successfully!");
+        setSuccess("Team and specialization updated successfully!");
       } else {
         await apiRequest("/teams", {
           method: "POST",
-          body: JSON.stringify(teamForm),
+          body: JSON.stringify(payload),
         });
 
         setSuccess("Team created successfully!");
@@ -238,6 +255,7 @@ export default function Management() {
     setTeamForm({
       name: team.name || "",
       description: team.description || "",
+      specialization: team.specialization || "GENERAL",
     });
 
     setActiveTab("teams");
@@ -277,9 +295,7 @@ export default function Management() {
 
       await apiRequest(
         `/teams/${selectedTeamId}/members/${selectedUserId}`,
-        {
-          method: "POST",
-        }
+        { method: "POST" }
       );
 
       setSuccess("User added to team successfully!");
@@ -297,9 +313,7 @@ export default function Management() {
 
       await apiRequest(
         `/teams/${teamId}/members/${userId}`,
-        {
-          method: "DELETE",
-        }
+        { method: "DELETE" }
       );
 
       setSuccess("User removed from team!");
@@ -319,12 +333,20 @@ export default function Management() {
     setTeamForm(emptyTeam);
   }
 
+  function getSpecializationLabel(value) {
+    return (
+      specializations.find((item) => item.value === value)?.label ||
+      value ||
+      "Not configured"
+    );
+  }
+
   return (
     <div className="management-page">
       <div className="management-header">
         <div>
           <h1>User & Team Management</h1>
-          <p>Manage system users, roles and team assignments.</p>
+          <p>Manage system users, roles, team assignments and security specializations.</p>
         </div>
 
         <button className="refresh-btn" onClick={fetchData}>
@@ -346,7 +368,7 @@ export default function Management() {
         </div>
       )}
 
-      {/* Statistics */}
+      {/* STATISTICS */}
       <div className="management-stats">
         <div className="management-stat-card">
           <span>Total Users</span>
@@ -369,7 +391,7 @@ export default function Management() {
         </div>
       </div>
 
-      {/* Navigation */}
+      {/* NAVIGATION */}
       <div className="management-tabs">
         <button
           className={activeTab === "users" ? "active" : ""}
@@ -399,9 +421,7 @@ export default function Management() {
       {activeTab === "users" && (
         <>
           <div className="management-panel">
-            <h2>
-              {editingUserId ? "Update User" : "Add New User"}
-            </h2>
+            <h2>{editingUserId ? "Update User" : "Add New User"}</h2>
 
             <form onSubmit={handleUserSubmit} className="management-form">
               <input
@@ -553,9 +573,7 @@ export default function Management() {
       {activeTab === "teams" && (
         <>
           <div className="management-panel">
-            <h2>
-              {editingTeamId ? "Update Team" : "Create New Team"}
-            </h2>
+            <h2>{editingTeamId ? "Update Team" : "Create New Team"}</h2>
 
             <form onSubmit={handleTeamSubmit} className="management-form">
               <input
@@ -579,6 +597,23 @@ export default function Management() {
                   })
                 }
               />
+
+              <select
+                value={teamForm.specialization}
+                onChange={(e) =>
+                  setTeamForm({
+                    ...teamForm,
+                    specialization: e.target.value,
+                  })
+                }
+                required
+              >
+                {specializations.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
 
               <button type="submit" className="primary-btn">
                 {editingTeamId ? "Update Team" : "Create Team"}
@@ -604,14 +639,18 @@ export default function Management() {
                 <div className="team-card" key={team.id}>
                   <h3>{team.name}</h3>
 
-                  <p>
-                    {team.description || "No description available"}
-                  </p>
+                  <p>{team.description || "No description available"}</p>
 
                   <div className="team-card-info">
                     <span>
+                      Specialization:{" "}
+                      {getSpecializationLabel(team.specialization)}
+                    </span>
+
+                    <span>
                       Members: {team.members ?? team.memberIds?.length ?? 0}
                     </span>
+
                     <span>Team ID: {team.id}</span>
                   </div>
 
@@ -633,9 +672,7 @@ export default function Management() {
                 </div>
               ))}
 
-              {teams.length === 0 && (
-                <p>No teams found.</p>
-              )}
+              {teams.length === 0 && <p>No teams found.</p>}
             </div>
           </div>
         </>
@@ -656,7 +693,7 @@ export default function Management() {
                 <option value="">Select Team</option>
                 {teams.map((team) => (
                   <option key={team.id} value={team.id}>
-                    {team.name}
+                    {team.name} — {getSpecializationLabel(team.specialization)}
                   </option>
                 ))}
               </select>
@@ -667,11 +704,13 @@ export default function Management() {
                 required
               >
                 <option value="">Select User</option>
-                {users.map((user) => (
-                  <option key={user.id} value={user.id}>
-                    {user.name} ({user.email})
-                  </option>
-                ))}
+                {users
+                  .filter((user) => user.active)
+                  .map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name} ({user.role}) — {user.email}
+                    </option>
+                  ))}
               </select>
 
               <button type="submit" className="primary-btn">
@@ -688,9 +727,17 @@ export default function Management() {
                 <div className="team-card" key={team.id}>
                   <h3>{team.name}</h3>
 
+                  <p>
+                    Specialization:{" "}
+                    {getSpecializationLabel(team.specialization)}
+                  </p>
+
                   {team.memberNames?.length > 0 ? (
                     team.memberNames.map((memberName, index) => (
-                      <div className="member-row" key={team.memberIds?.[index] ?? index}>
+                      <div
+                        className="member-row"
+                        key={team.memberIds?.[index] ?? index}
+                      >
                         <span>{memberName}</span>
 
                         <button

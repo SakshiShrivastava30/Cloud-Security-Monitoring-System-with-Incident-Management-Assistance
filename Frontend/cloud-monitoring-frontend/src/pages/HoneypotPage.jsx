@@ -1,159 +1,375 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { securityApi } from "../services/securityApi";
-import "./SecurityPages.css";
 
-export default function HoneypotPage() {
-  const [events, setEvents] = useState([]);
+const COLORS = {
+  CRITICAL: "#ff647c",
+  HIGH: "#ff963d",
+  MEDIUM: "#facc15",
+  LOW: "#38bdf8",
+};
+
+function extractRecords(result) {
+  if (Array.isArray(result)) return result;
+
+  const records =
+    result?.alerts ??
+    result?.content ??
+    result?.data?.content ??
+    result?.data?.alerts ??
+    result?.data ??
+    [];
+
+  return Array.isArray(records) ? records : [];
+}
+
+function formatDate(value) {
+  if (!value) return "Time unavailable";
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime())
+    ? "Time unavailable"
+    : date.toLocaleString("en-IN");
+}
+
+function HoneypotPage() {
+  const [interactions, setInteractions] = useState([]);
+  const [severityFilter, setSeverityFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [severity, setSeverity] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(null);
 
-  async function loadEvents() {
+  const loadInteractions = useCallback(async (isManual = false) => {
     try {
-      setLoading(true);
+      if (isManual) {
+        setRefreshing(true);
+      }
+
+      const result = await securityApi.getAlerts();
+      const alerts = extractRecords(result);
+
+      const honeypotAlerts = alerts.filter((alert) => {
+        const category = String(
+          alert.category || alert.eventCategory || ""
+        ).toUpperCase();
+
+        const source = String(alert.source || "").toUpperCase();
+
+        const eventType = String(
+          alert.eventType || alert.ruleCode || ""
+        ).toUpperCase();
+
+        return (
+          category === "HONEYPOT" ||
+          source === "HONEYPOT_ENDPOINT" ||
+          eventType.startsWith("HONEYPOT")
+        );
+      });
+
+      honeypotAlerts.sort((a, b) => {
+        const dateA = new Date(
+          a.eventTimestamp || a.createdAt || 0
+        ).getTime();
+
+        const dateB = new Date(
+          b.eventTimestamp || b.createdAt || 0
+        ).getTime();
+
+        return dateB - dateA;
+      });
+
+      // Replace old records only after a successful API response.
+      setInteractions(honeypotAlerts);
       setError("");
-
-      const data = await securityApi.getMonitoringEvents(0, 200);
-      const honeypotEvents = (data.events || []).filter(
-        event => event.eventCategory === "HONEYPOT"
-      );
-
-      setEvents(honeypotEvents);
+      setLastUpdated(new Date());
     } catch (err) {
-      setError(err.message);
+      console.error("Honeypot loading error:", err);
+
+      // Do not leave stale records visible after an authorization failure.
+      setInteractions([]);
+      setError(err.message || "Failed to load honeypot interactions.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }
-
-  useEffect(() => {
-    loadEvents();
   }, []);
 
-  const filteredEvents = events.filter(event =>
-    !severity || event.severity?.toUpperCase() === severity
-  );
+  useEffect(() => {
+    loadInteractions();
 
-  const critical = events.filter(
-    event => event.severity?.toUpperCase() === "CRITICAL"
+    const interval = setInterval(() => {
+      loadInteractions();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [loadInteractions]);
+
+  const criticalCount = interactions.filter(
+    (item) => String(item.severity || "").toUpperCase() === "CRITICAL"
   ).length;
 
-  const high = events.filter(
-    event => event.severity?.toUpperCase() === "HIGH"
+  const highCount = interactions.filter(
+    (item) => String(item.severity || "").toUpperCase() === "HIGH"
   ).length;
+
+  const filteredInteractions = useMemo(() => {
+    if (severityFilter === "ALL") return interactions;
+
+    return interactions.filter(
+      (item) =>
+        String(item.severity || "").toUpperCase() === severityFilter
+    );
+  }, [interactions, severityFilter]);
+
+  const styles = {
+    page: {
+      minHeight: "100vh",
+      background: "#0b1220",
+      color: "#f8fafc",
+      padding: "30px 4%",
+      fontFamily: "inherit",
+    },
+    heading: {
+      fontSize: "36px",
+      fontWeight: 750,
+      margin: "8px 0",
+    },
+    subtitle: {
+      color: "#94a3b8",
+      marginBottom: "34px",
+    },
+    cards: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))",
+      gap: "18px",
+      marginBottom: "30px",
+    },
+    card: {
+      background: "#131f32",
+      border: "1px solid #293950",
+      borderRadius: "15px",
+      padding: "25px",
+    },
+    cardLabel: {
+      color: "#9db4d0",
+      fontSize: "15px",
+    },
+    cardValue: {
+      fontSize: "36px",
+      fontWeight: 750,
+      marginTop: "15px",
+    },
+    panel: {
+      background: "#111d30",
+      border: "1px solid #293950",
+      borderRadius: "15px",
+      padding: "25px",
+      marginTop: "25px",
+    },
+    muted: {
+      color: "#94a3b8",
+    },
+    button: {
+      background: "#17263c",
+      color: "#e2e8f0",
+      border: "1px solid #344761",
+      borderRadius: "9px",
+      padding: "10px 15px",
+      cursor: "pointer",
+    },
+  };
 
   return (
-    <div className="security-page">
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">THREAT DECEPTION</p>
-          <h1>Honeypot Monitoring</h1>
-          <p>Track suspicious access attempts against decoy resources.</p>
-        </div>
-        <button className="refresh-btn" onClick={loadEvents}>↻ Refresh</button>
+    <div style={styles.page}>
+      <div style={{ color: "#479bff", fontWeight: 700, letterSpacing: 2 }}>
+        THREAT DECEPTION
       </div>
 
-      <div className="security-stats">
-        <div className="security-stat">
-          <span>Total Interactions</span>
-          <strong>{events.length}</strong>
+      <h1 style={styles.heading}>Honeypot Monitoring</h1>
+
+      <p style={styles.subtitle}>
+        Track suspicious access attempts against decoy resources.
+      </p>
+
+      <div style={styles.cards}>
+        <div style={styles.card}>
+          <div style={styles.cardLabel}>Total Interactions</div>
+          <div style={styles.cardValue}>{interactions.length}</div>
         </div>
-        <div className="security-stat critical">
-          <span>Critical Attempts</span>
-          <strong>{critical}</strong>
+
+        <div style={styles.card}>
+          <div style={styles.cardLabel}>Critical Attempts</div>
+          <div style={{ ...styles.cardValue, color: COLORS.CRITICAL }}>
+            {criticalCount}
+          </div>
         </div>
-        <div className="security-stat high">
-          <span>High Severity</span>
-          <strong>{high}</strong>
+
+        <div style={styles.card}>
+          <div style={styles.cardLabel}>High Severity</div>
+          <div style={{ ...styles.cardValue, color: COLORS.HIGH }}>
+            {highCount}
+          </div>
         </div>
-        <div className="security-stat">
-          <span>Decoy Endpoints</span>
-          <strong>5</strong>
+
+        <div style={styles.card}>
+          <div style={styles.cardLabel}>Decoy Endpoints</div>
+          <div style={styles.cardValue}>5</div>
         </div>
       </div>
 
-      <div className="honeypot-banner">
-        <div className="honeypot-icon">⌁</div>
+      <div
+        style={{
+          ...styles.panel,
+          background: "#17273d",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 15,
+          flexWrap: "wrap",
+        }}
+      >
         <div>
-          <strong>Honeypot Detection Active</strong>
-          <p>
+          <strong>Honeypot Detection</strong>
+          <p style={styles.muted}>
             Requests to decoy endpoints are recorded as security events.
             Sensitive request bodies are not displayed here.
           </p>
         </div>
-        <span className="live-indicator">● Monitoring</span>
+
+        <span style={{ color: "#4ade80" }}>● Feed refresh enabled</span>
       </div>
 
-      <div className="table-panel">
-        <div className="table-toolbar">
+      <div style={styles.panel}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 15,
+            flexWrap: "wrap",
+          }}
+        >
           <div>
-            <h2>Captured Interactions</h2>
-            <p>Recorded honeypot access attempts.</p>
+            <h2 style={{ margin: 0 }}>Captured Interactions</h2>
+            <p style={styles.muted}>
+              Recorded honeypot alerts from the backend.
+            </p>
           </div>
 
-          <select value={severity} onChange={e => setSeverity(e.target.value)}>
-            <option value="">All Severities</option>
-            <option value="CRITICAL">Critical</option>
-            <option value="HIGH">High</option>
-            <option value="MEDIUM">Medium</option>
-            <option value="LOW">Low</option>
-          </select>
+          <div style={{ display: "flex", gap: 10 }}>
+            <select
+              value={severityFilter}
+              onChange={(e) => setSeverityFilter(e.target.value)}
+              style={styles.button}
+            >
+              <option value="ALL">All Severities</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="LOW">Low</option>
+            </select>
+
+            <button
+              style={styles.button}
+              onClick={() => loadInteractions(true)}
+              disabled={refreshing}
+            >
+              {refreshing ? "Refreshing..." : "↻ Refresh"}
+            </button>
+          </div>
         </div>
 
-        {error && <div className="error-message">{error}</div>}
+        <p style={{ ...styles.muted, fontSize: 12, marginTop: 15 }}>
+          {lastUpdated
+            ? `Last updated: ${lastUpdated.toLocaleTimeString()} · Auto-refresh every 5 seconds`
+            : "Waiting for data..."}
+        </p>
 
-        {loading ? <p className="empty-state">Loading honeypot events...</p> :
-          filteredEvents.length === 0 ? (
-            <p className="empty-state">No honeypot interactions found.</p>
-          ) : (
-            <div className="table-scroll">
-              <table className="security-table">
-                <thead>
-                  <tr>
-                    <th>Event ID</th>
-                    <th>Event Type</th>
-                    <th>Source IP</th>
-                    <th>Endpoint</th>
-                    <th>Severity</th>
-                    <th>Collector</th>
-                    <th>Timestamp</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredEvents.map(event => {
-                    let details = {};
-                    try {
-                      details = JSON.parse(event.detailsJson || "{}");
-                    } catch {
-                      details = {};
-                    }
+        {loading && (
+          <p style={{ textAlign: "center", padding: 35 }}>
+            Loading honeypot interactions...
+          </p>
+        )}
 
-                    return (
-                      <tr key={event.id}>
-                        <td>#{event.id}</td>
-                        <td><strong>{event.eventType}</strong></td>
-                        <td>{event.sourceIp || "Local / Unknown"}</td>
-                        <td>{details.path || "—"}</td>
-                        <td>
-                          <span className={`severity ${String(event.severity).toLowerCase()}`}>
-                            {event.severity}
-                          </span>
-                        </td>
-                        <td>{event.collector || event.source}</td>
-                        <td>
-                          {event.timestamp
-                            ? new Date(event.timestamp).toLocaleString()
-                            : "—"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+        {error && (
+          <div
+            style={{
+              color: "#fb7185",
+              background: "#351b2a",
+              border: "1px solid #713044",
+              borderRadius: 8,
+              padding: 15,
+              marginTop: 15,
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && filteredInteractions.length === 0 && (
+          <p style={{ textAlign: "center", padding: 45, ...styles.muted }}>
+            {interactions.length === 0
+              ? "No honeypot interactions found in the backend."
+              : "No interactions match this severity filter."}
+          </p>
+        )}
+
+        {!error &&
+          filteredInteractions.map((item, index) => {
+            const severity = String(
+              item.severity || "UNKNOWN"
+            ).toUpperCase();
+
+            return (
+              <div
+                key={item.id ?? `${item.eventType}-${index}`}
+                style={{
+                  borderTop: "1px solid #293950",
+                  padding: "18px 5px",
+                  display: "grid",
+                  gridTemplateColumns: "minmax(0,1fr) auto",
+                  gap: 15,
+                }}
+              >
+                <div>
+                  <strong>
+                    {item.title || item.eventType || "Honeypot Interaction"}
+                  </strong>
+
+                  <p style={styles.muted}>
+                    {item.description || item.eventType || "Honeypot event detected"}
+                  </p>
+
+                  <div style={{ ...styles.muted, fontSize: 12 }}>
+                    Event: {item.eventType || "Unknown"}
+                    {" · "}
+                    Source: {item.source || "HONEYPOT_ENDPOINT"}
+                    {" · "}
+                    IP: {item.sourceIp || item.ipAddress || "Unavailable"}
+                  </div>
+
+                  <div style={{ ...styles.muted, fontSize: 12, marginTop: 5 }}>
+                    {formatDate(item.eventTimestamp || item.createdAt)}
+                  </div>
+                </div>
+
+                <span
+                  style={{
+                    color: COLORS[severity] || "#94a3b8",
+                    fontWeight: 750,
+                    fontSize: 12,
+                  }}
+                >
+                  {severity}
+                </span>
+              </div>
+            );
+          })}
       </div>
     </div>
   );
 }
+
+export default HoneypotPage;

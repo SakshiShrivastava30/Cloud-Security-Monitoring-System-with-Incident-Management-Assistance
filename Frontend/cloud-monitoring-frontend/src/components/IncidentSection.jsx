@@ -3,6 +3,7 @@ import Panel from "./panel";
 
 const providers = [
   {
+    id: "AWS",
     name: "AWS",
     logo: "aws",
     count: 56,
@@ -11,6 +12,7 @@ const providers = [
     status: "Healthy",
   },
   {
+    id: "Azure",
     name: "Azure",
     logo: "Azure",
     count: 3,
@@ -19,6 +21,7 @@ const providers = [
     status: "Healthy",
   },
   {
+    id: "GCP",
     name: "Google Cloud",
     logo: "Google Cloud",
     count: 42,
@@ -36,12 +39,57 @@ const assets = [
   ["k8s-cluster", 40, "Azure", "Low"],
 ];
 
-function CloudProviderStatus() {
+/* CLOUD PROVIDER STATUS */
+
+function CloudProviderStatus({ onOpenModule }) {
+  const handleProviderClick = (providerId) => {
+    console.log("Selected Cloud Provider:", providerId);
+
+    if (typeof onOpenModule === "function") {
+      onOpenModule("Asset Inventory", providerId);
+    } else {
+      console.error("onOpenModule callback is missing.");
+    }
+  };
+
   return (
     <Panel title="Cloud Provider Status">
       <div className="cm-provider-grid">
         {providers.map((provider) => (
-          <article className="cm-provider" key={provider.name}>
+          <button
+            type="button"
+            className="cm-provider"
+            key={provider.id}
+            onClick={() => handleProviderClick(provider.id)}
+            title={`View ${provider.name} assets`}
+            aria-label={`Open ${provider.name} assets in Asset Inventory`}
+            style={{
+              width: "100%",
+              display: "block",
+              textAlign: "left",
+              color: "#f2f7ff",
+              font: "inherit",
+              cursor: "pointer",
+              position: "relative",
+              zIndex: 5,
+              transition: "all 0.2s ease",
+            }}
+            onMouseEnter={(event) => {
+              event.currentTarget.style.borderColor =
+                provider.color;
+              event.currentTarget.style.transform =
+                "translateY(-3px)";
+              event.currentTarget.style.boxShadow =
+                `0 5px 18px ${provider.color}22`;
+            }}
+            onMouseLeave={(event) => {
+              event.currentTarget.style.borderColor =
+                "#103650";
+              event.currentTarget.style.transform =
+                "translateY(0)";
+              event.currentTarget.style.boxShadow = "none";
+            }}
+          >
             {provider.logo && (
               <div style={{ fontSize: 22, fontWeight: 800 }}>
                 {provider.logo}
@@ -80,12 +128,14 @@ function CloudProviderStatus() {
             >
               ● &nbsp;{provider.status}
             </div>
-          </article>
+          </button>
         ))}
       </div>
     </Panel>
   );
 }
+
+/* TOP RISKY ASSETS */
 
 function RiskyAssets({ onOpenModule }) {
   return (
@@ -129,6 +179,8 @@ function RiskyAssets({ onOpenModule }) {
     </Panel>
   );
 }
+
+/* QUICK ACTIONS */
 
 function QuickActions({ onCreateIncident, onOpenModule }) {
   const actions = [
@@ -195,6 +247,8 @@ function QuickActions({ onCreateIncident, onOpenModule }) {
   );
 }
 
+/* RECENT INCIDENTS */
+
 function RecentIncidents({
   incidents,
   onOpenModule,
@@ -257,6 +311,8 @@ function RecentIncidents({
     </Panel>
   );
 }
+
+/* INCIDENT ASSISTANCE */
 
 function IncidentAssistance({
   incidents,
@@ -346,6 +402,8 @@ function IncidentAssistance({
   );
 }
 
+/* MAIN INCIDENT SECTION */
+
 function IncidentSection({
   incidents = [],
   search = "",
@@ -362,9 +420,13 @@ function IncidentSection({
   return (
     <>
       <div className="cm-grid-bottom">
-        <CloudProviderStatus />
+        <CloudProviderStatus
+          onOpenModule={onOpenModule}
+        />
 
-        <RiskyAssets onOpenModule={onOpenModule} />
+        <RiskyAssets
+          onOpenModule={onOpenModule}
+        />
 
         <QuickActions
           onCreateIncident={onCreateIncident}
