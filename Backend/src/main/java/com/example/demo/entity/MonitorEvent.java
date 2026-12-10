@@ -28,6 +28,10 @@ public class MonitorEvent {
     @Column(name = "event_time", nullable = false)
     private OffsetDateTime timestamp;
 
+    // Permanent Agent ID of the computer that sent the event (links alerts to assets).
+    @Column(name = "agent_id")
+    private String agentId;
+
     @Column(name = "event_category", nullable = false)
     private String eventCategory;
 

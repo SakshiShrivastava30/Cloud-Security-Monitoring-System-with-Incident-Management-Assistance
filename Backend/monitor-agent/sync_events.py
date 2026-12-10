@@ -103,8 +103,24 @@ def pending_count(conn, last_id):
     ).fetchone()[0]
 
 
+_AGENT_ID = None
+
+
+def agent_id():
+    """This computer's permanent Agent ID (same one the asset report uses),
+    sent with every event so alerts can be linked to the asset."""
+    global _AGENT_ID
+    if _AGENT_ID is None:
+        try:
+            _AGENT_ID = asset_discovery.get_agent_id() if asset_discovery else ""
+        except Exception:  # noqa: BLE001
+            _AGENT_ID = ""
+    return _AGENT_ID or None
+
+
 def to_payload(row):
     return {
+        "agent_id": agent_id(),
         "id": row[0],
         "timestamp": row[1],
         "event_category": row[2],

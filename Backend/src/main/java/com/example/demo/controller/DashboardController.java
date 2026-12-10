@@ -29,6 +29,9 @@ public class DashboardController {
     private static final List<String> EVENT_SEVERITIES =
             List.of("high", "medium", "low", "informational");
 
+    // An agent reports its asset every 10 minutes, so 25 minutes of silence = offline.
+    private static final int AGENT_ONLINE_MINUTES = 25;
+
     private final JdbcTemplate jdbc;
 
     public DashboardController(JdbcTemplate jdbc) {
@@ -111,9 +114,111 @@ public class DashboardController {
                 SELECT UPPER(COALESCE(severity, priority, 'UNKNOWN')), COUNT(*)
                 FROM incidents GROUP BY 1
                 """));
+        incidents.put("recent", jdbc.queryForList("""
+                SELECT i.id, i.title, i.status, i.alert_id AS "alertId",
+                       UPPER(COALESCE(i.severity, i.priority, 'MEDIUM')) AS severity,
+                       i.created_at AS "createdAt", u.name AS "assignedTo"
+                FROM incidents i
+                LEFT JOIN users u ON u.id = i.assigned_to_user_id
+                ORDER BY i.created_at DESC NULLS LAST, i.id DESC
+                LIMIT 8
+                """));
+        incidents.put("openList", jdbc.queryForList("""
+                SELECT i.id, i.title, i.status,
+                       UPPER(COALESCE(i.severity, i.priority, 'MEDIUM')) AS severity
+                FROM incidents i
+                WHERE i.status NOT IN ('RESOLVED', 'CLOSED')
+                ORDER BY CASE UPPER(COALESCE(i.severity, i.priority, 'MEDIUM'))
+                           WHEN 'CRITICAL' THEN 0 WHEN 'HIGH' THEN 1
+                           WHEN 'MEDIUM' THEN 2 ELSE 3 END,
+                         i.created_at DESC NULLS LAST
+                LIMIT 3
+                """));
         body.put("incidents", incidents);
 
+        // ---- New (unread) alerts, for the notification bell ----
+        alerts.put("new", count("SELECT COUNT(*) FROM alerts WHERE status = 'NEW'"));
+
+        // ---- Users ----
+        Map<String, Object> users = new LinkedHashMap<>();
+        users.put("total", count("SELECT COUNT(*) FROM users"));
+        users.put("active", count("SELECT COUNT(*) FROM users WHERE active = true"));
+        Map<String, Long> byRole = new LinkedHashMap<>();
+        jdbc.query("SELECT UPPER(role), COUNT(*) FROM users WHERE active = true GROUP BY 1",
+                rs -> { byRole.put(rs.getString(1), rs.getLong(2)); });
+        users.put("byRole", byRole);
+        body.put("users", users);
+
+        // ---- Assets / infrastructure (replaces the demo Cloud Provider panel) ----
+        LocalDateTime onlineSince = LocalDateTime.now().minusMinutes(AGENT_ONLINE_MINUTES);
+        Map<String, Object> assets = new LinkedHashMap<>();
+        assets.put("total", count("SELECT COUNT(*) FROM assets"));
+        assets.put("byProvider", jdbc.queryForList("""
+                SELECT COALESCE(NULLIF(TRIM(provider), ''), 'Unknown') AS provider,
+                       COUNT(*) AS count,
+                       COALESCE(SUM(vulnerabilities), 0) AS vulnerabilities,
+                       COUNT(*) FILTER (WHERE COALESCE(vulnerabilities, 0) = 0) AS clean,
+                       COUNT(*) FILTER (WHERE COALESCE(risk_score, 0) >= 70
+                                        OR LOWER(criticality) = 'critical') AS "highRisk",
+                       COUNT(agent_id) AS agents,
+                       COUNT(agent_id) FILTER (WHERE last_seen >= ?) AS "agentsOnline"
+                FROM assets
+                GROUP BY 1
+                ORDER BY 2 DESC
+                """, onlineSince));
+        Map<String, Object> agents = new LinkedHashMap<>();
+        agents.put("onlineWindowMinutes", AGENT_ONLINE_MINUTES);
+        agents.put("total", count("SELECT COUNT(*) FROM assets WHERE agent_id IS NOT NULL"));
+        agents.put("online", count(
+                "SELECT COUNT(*) FROM assets WHERE agent_id IS NOT NULL AND last_seen >= ?", onlineSince));
+        agents.put("list", jdbc.queryForList("""
+                SELECT id, name, ip_address AS "ipAddress", last_seen AS "lastSeen",
+                       (last_seen >= ?) AS online
+                FROM assets WHERE agent_id IS NOT NULL
+                ORDER BY last_seen DESC NULLS LAST
+                LIMIT 10
+                """, onlineSince));
+        assets.put("agents", agents);
+        assets.put("topRisky", jdbc.queryForList("""
+                SELECT id, name, provider, criticality,
+                       COALESCE(risk_score, 0) AS "riskScore",
+                       COALESCE(vulnerabilities, 0) AS vulnerabilities,
+                       (agent_id IS NOT NULL) AS discovered
+                FROM assets
+                ORDER BY COALESCE(risk_score, 0) DESC,
+                         COALESCE(vulnerabilities, 0) DESC,
+                         CASE LOWER(COALESCE(criticality, ''))
+                           WHEN 'critical' THEN 0 WHEN 'high' THEN 1
+                           WHEN 'medium' THEN 2 ELSE 3 END,
+                         name
+                LIMIT 5
+                """));
+        body.put("assets", assets);
+
         return ResponseEntity.ok(body);
+    }
+
+    // People an incident can be assigned to (for the Incidents page dropdown)
+    @GetMapping("/assignees")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST', 'VIEWER')")
+    public List<Map<String, Object>> assignees() {
+        return jdbc.queryForList("""
+                SELECT id, name, UPPER(role) AS role
+                FROM users
+                WHERE active = true AND UPPER(role) IN ('ADMIN', 'ANALYST')
+                ORDER BY name
+                """);
+    }
+
+    // Teams an incident can be handed to (Incidents page team dropdown)
+    @GetMapping("/teams")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST', 'VIEWER')")
+    public List<Map<String, Object>> teams() {
+        return jdbc.queryForList("""
+                SELECT id, name, COALESCE(specialization, 'GENERAL') AS specialization
+                FROM teams
+                ORDER BY name
+                """);
     }
 
     private long count(String sql, Object... args) {

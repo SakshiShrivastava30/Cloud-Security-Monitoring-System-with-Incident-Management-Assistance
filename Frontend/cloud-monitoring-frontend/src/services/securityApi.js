@@ -46,12 +46,14 @@ export const securityApi = {
   // ALERTS
   
 
-  getAlerts: (status = "") =>
+  getAlerts: (status = "", severity = "") =>
     apiRequest(
       `/api/alerts?page=0&size=100${
         status ? `&status=${status}` : ""
-      }`
+      }${severity ? `&severity=${severity}` : ""}`
     ),
+
+  getAlertStats: () => apiRequest("/api/alerts/stats"),
 
   acknowledgeAlert: (id) =>
     apiRequest(`/api/alerts/${id}/acknowledge`, {
@@ -69,6 +71,20 @@ export const securityApi = {
     }),
 
   
+  getAssets: () => apiRequest("/api/assets"),
+
+  getAssignees: () => apiRequest("/api/dashboard/assignees"),
+
+  getTeams: () => apiRequest("/api/dashboard/teams"),
+
+  assignIncidentTeam: (id, teamId) =>
+    apiRequest(`/api/incidents/${id}/team`, {
+      method: "PATCH",
+      body: JSON.stringify({ teamId }),
+    }),
+
+  getIncidentActivities: (id) => apiRequest(`/api/incidents/${id}/activities`),
+
   // PLAYBOOK AUTOMATION
 
   getPlaybooks: () => apiRequest("/api/playbooks"),
@@ -174,7 +190,11 @@ export const securityApi = {
         filters.severity && filters.severity !== "ALL"
           ? `&severity=${encodeURIComponent(filters.severity)}`
           : ""
-      }${filters.notable ? "&notable=true" : ""}`,
+      }${filters.notable ? "&notable=true" : ""}${
+        filters.from ? `&from=${encodeURIComponent(filters.from)}` : ""
+      }${filters.to ? `&to=${encodeURIComponent(filters.to)}` : ""}${
+        filters.sort ? `&sort=${encodeURIComponent(filters.sort)}` : ""
+      }`,
       {
         method: "GET",
         ...options,

@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.entity.Alert;
+import com.example.demo.entity.AlertSeverity;
 import com.example.demo.entity.AlertStatus;
 import com.example.demo.service.AlertService;
 
@@ -32,7 +33,8 @@ public class AlertController {
     public ResponseEntity<?> getAlerts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String status) {
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String severity) {
 
         if (page < 0 || size < 1) {
             return ResponseEntity.badRequest()
@@ -54,8 +56,21 @@ public class AlertController {
             }
         }
 
+        AlertSeverity alertSeverity = null;
+
+        if (severity != null && !severity.isBlank()) {
+            try {
+                alertSeverity = AlertSeverity.valueOf(
+                        severity.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException exception) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Invalid alert severity"));
+            }
+        }
+
         Page<Alert> result = alertService.getAlerts(
                 alertStatus,
+                alertSeverity,
                 PageRequest.of(
                         page,
                         size,
@@ -75,6 +90,13 @@ public class AlertController {
                         "totalPages", result.getTotalPages()
                 )
         );
+    }
+
+    // ALERT COUNTS (all stored alerts)
+
+    @GetMapping("/stats")
+    public ResponseEntity<?> getStats() {
+        return ResponseEntity.ok(alertService.getStats());
     }
 
     // GET ALERT BY ID

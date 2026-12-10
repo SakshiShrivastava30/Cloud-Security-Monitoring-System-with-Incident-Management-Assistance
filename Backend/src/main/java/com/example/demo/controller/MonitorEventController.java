@@ -123,6 +123,8 @@ public class MonitorEventController {
                 MonitorEvent event = new MonitorEvent();
 
                 event.setSourceEventId(sourceId);
+                event.setAgentId(request.agentId() == null || request.agentId().isBlank()
+                        ? null : request.agentId().trim());
 
                 event.setTimestamp(
                         OffsetDateTime.parse(request.timestamp())
@@ -226,7 +228,10 @@ public class MonitorEventController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String severity,
-            @RequestParam(defaultValue = "false") boolean notable) {
+            @RequestParam(defaultValue = "false") boolean notable,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(defaultValue = "desc") String sort) {
 
         if (page < 0 || size < 1) {
             return ResponseEntity.badRequest()
@@ -235,12 +240,27 @@ public class MonitorEventController {
 
         size = Math.min(size, 200);
 
+        // Optional time window (ISO-8601 with offset, e.g. 2026-12-02T00:00:00+05:30
+        // or ...Z): from is inclusive, to is exclusive. Lets the UI open any past day.
+        OffsetDateTime fromTime;
+        OffsetDateTime toTime;
+        try {
+            fromTime = (from == null || from.isBlank()) ? null : OffsetDateTime.parse(from.trim());
+            toTime = (to == null || to.isBlank()) ? null : OffsetDateTime.parse(to.trim());
+        } catch (DateTimeParseException e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Invalid from/to date. Use ISO-8601, e.g. 2026-12-02T00:00:00Z"));
+        }
+
+        Sort.Direction direction = "asc".equalsIgnoreCase(sort)
+                ? Sort.Direction.ASC : Sort.Direction.DESC;
+
         Page<MonitorEvent> result = eventRepository.findAll(
-                eventFilter(q, category, severity, notable),
+                eventFilter(q, category, severity, notable, fromTime, toTime),
                 PageRequest.of(
                         page,
                         size,
-                        Sort.by(Sort.Direction.DESC, "timestamp")
+                        Sort.by(direction, "timestamp").and(Sort.by(direction, "id"))
                 )
         );
 
@@ -260,7 +280,8 @@ public class MonitorEventController {
     // notable=true hides routine noise (same rule as the dashboard feed):
     // resource snapshots, and informational events in the Windows Temp folder.
     private static Specification<MonitorEvent> eventFilter(
-            String q, String category, String severity, boolean notable) {
+            String q, String category, String severity, boolean notable,
+            OffsetDateTime from, OffsetDateTime to) {
 
         return (root, query, cb) -> {
             List<jakarta.persistence.criteria.Predicate> where = new ArrayList<>();
@@ -270,8 +291,20 @@ public class MonitorEventController {
                         category.trim().toLowerCase()));
             }
             if (severity != null && !severity.isBlank()) {
-                where.add(cb.equal(cb.lower(root.get("severity")),
-                        severity.trim().toLowerCase()));
+                // One value, or several separated by commas (e.g. "critical,high").
+                List<String> wanted = new ArrayList<>();
+                for (String part : severity.split(",")) {
+                    if (!part.isBlank()) wanted.add(part.trim().toLowerCase());
+                }
+                if (!wanted.isEmpty()) {
+                    where.add(cb.lower(cb.coalesce(root.get("severity"), "informational")).in(wanted));
+                }
+            }
+            if (from != null) {
+                where.add(cb.greaterThanOrEqualTo(root.<OffsetDateTime>get("timestamp"), from));
+            }
+            if (to != null) {
+                where.add(cb.lessThan(root.<OffsetDateTime>get("timestamp"), to));
             }
             if (q != null && !q.isBlank()) {
                 String text = q.trim().toLowerCase()
@@ -371,6 +404,10 @@ public class MonitorEventController {
             String collectionStatus,
 
             @JsonProperty("collector")
-            String collector
+            String collector,
+
+            // Optional: sent by newer agents so alerts can be linked to the asset.
+            @JsonProperty("agent_id")
+            String agentId
     ) {}
 }

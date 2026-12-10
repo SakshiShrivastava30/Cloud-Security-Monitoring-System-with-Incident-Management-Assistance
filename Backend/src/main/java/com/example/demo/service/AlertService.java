@@ -1,9 +1,16 @@
 package com.example.demo.service;
 
 import com.example.demo.entity.Alert;
+import com.example.demo.entity.AlertSeverity;
 import com.example.demo.entity.AlertStatus;
+import com.example.demo.entity.Asset;
 import com.example.demo.entity.MonitorEvent;
 import com.example.demo.repository.AlertRepository;
+import com.example.demo.repository.AssetRepository;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,15 +23,31 @@ import java.util.Optional;
 @Service
 public class AlertService {
 
+    private static final Logger log = LoggerFactory.getLogger(AlertService.class);
+
     private final AlertRepository alertRepository;
     private final AlertRuleEngine alertRuleEngine;
+    private final AssetRepository assetRepository;      // may be null in unit tests
+    private final IncidentService incidentService;      // may be null in unit tests
 
+    @Autowired
     public AlertService(
             AlertRepository alertRepository,
-            AlertRuleEngine alertRuleEngine) {
+            AlertRuleEngine alertRuleEngine,
+            AssetRepository assetRepository,
+            IncidentService incidentService) {
 
         this.alertRepository = alertRepository;
         this.alertRuleEngine = alertRuleEngine;
+        this.assetRepository = assetRepository;
+        this.incidentService = incidentService;
+    }
+
+    // Used by unit tests: rules and grouping only.
+    public AlertService(
+            AlertRepository alertRepository,
+            AlertRuleEngine alertRuleEngine) {
+        this(alertRepository, alertRuleEngine, null, null);
     }
 
     // Generate alert from monitoring event
@@ -99,9 +122,43 @@ public class AlertService {
         alert.setLastMonitorEventId(event.getId());
         alert.setExplanation(rule.explanation());
 
-        alertRepository.save(alert);
+        // Link the alert to the computer it came from (Asset Inventory).
+        attachAsset(alert, event);
+
+        Alert saved = alertRepository.save(alert);
+
+        // HIGH and CRITICAL alerts open an incident automatically, with a
+        // recommended team. Lower ones stay alerts until an analyst escalates.
+        autoCreateIncident(saved);
 
         return true;
+    }
+
+    private void attachAsset(Alert alert, MonitorEvent event) {
+        if (assetRepository == null || event.getAgentId() == null
+                || event.getAgentId().isBlank()) {
+            return;
+        }
+        Optional<Asset> asset = assetRepository.findByAgentId(event.getAgentId().trim());
+        asset.ifPresent(a -> {
+            alert.setAssetId(a.getId());
+            alert.setAssetName(a.getName());
+            alert.setAssetIpAddress(a.getIpAddress());
+            alert.setAssetProvider(a.getProvider());
+        });
+    }
+
+    private void autoCreateIncident(Alert alert) {
+        if (incidentService == null || alert.getSeverity() == null
+                || alert.getSeverity().ordinal() < AlertSeverity.HIGH.ordinal()) {
+            return;
+        }
+        try {
+            incidentService.createFromAlertAutomatically(alert);
+        } catch (RuntimeException e) {
+            // Never lose the alert because of an incident problem.
+            log.warn("Could not auto-create incident for alert {}: {}", alert.getId(), e.getMessage());
+        }
     }
 
     // Get alerts with optional status filter
@@ -121,6 +178,36 @@ public class AlertService {
                         status,
                         pageable
                 );
+    }
+
+    // Filter by status and/or severity (either may be null)
+    @Transactional(readOnly = true)
+    public Page<Alert> getAlerts(
+            AlertStatus status,
+            AlertSeverity severity,
+            Pageable pageable) {
+
+        org.springframework.data.jpa.domain.Specification<Alert> spec = (root, query, cb) -> {
+            java.util.List<jakarta.persistence.criteria.Predicate> where = new java.util.ArrayList<>();
+            if (status != null) where.add(cb.equal(root.get("status"), status));
+            if (severity != null) where.add(cb.equal(root.get("severity"), severity));
+            return cb.and(where.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+        return alertRepository.findAll(spec, pageable);
+    }
+
+    // Counts across all stored alerts, for the Alert Management cards
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> getStats() {
+        java.util.Map<String, Long> stats = new java.util.LinkedHashMap<>();
+        stats.put("total", alertRepository.count());
+        for (AlertSeverity s : AlertSeverity.values()) {
+            stats.put(s.name(), alertRepository.countBySeverity(s));
+        }
+        for (AlertStatus s : AlertStatus.values()) {
+            stats.put(s.name(), alertRepository.countByStatus(s));
+        }
+        return stats;
     }
 
     // Get alert by ID

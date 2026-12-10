@@ -3,13 +3,20 @@ package com.example.demo.repository;
 import java.util.Optional;
 
 import com.example.demo.entity.Alert;
+import com.example.demo.entity.AlertSeverity;
 import com.example.demo.entity.AlertStatus;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface AlertRepository extends JpaRepository<Alert, Long> {
+public interface AlertRepository extends JpaRepository<Alert, Long>,
+        JpaSpecificationExecutor<Alert> {
+
+    long countByStatus(AlertStatus status);
+
+    long countBySeverity(AlertSeverity severity);
 
     boolean existsByDeduplicationKey(String deduplicationKey);
 

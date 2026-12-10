@@ -11,12 +11,16 @@ export default function HoneypotPage() {
 
   async function loadEvents() {
     try {
-      setLoading(true);
       setError("");
 
-      const data = await securityApi.getMonitoringEvents(0, 200);
+      // Ask the backend for HONEYPOT events only. Before, the page loaded the
+      // latest 200 events of ANY kind and filtered them here, so honeypot hits
+      // disappeared as soon as the Windows agent sent 200 newer events.
+      const data = await securityApi.getMonitoringEvents(0, 200, {}, {
+        category: "HONEYPOT",
+      });
       const honeypotEvents = (data.events || []).filter(
-        event => event.eventCategory === "HONEYPOT"
+        event => String(event.eventCategory).toUpperCase() === "HONEYPOT"
       );
 
       setEvents(honeypotEvents);
@@ -28,7 +32,13 @@ export default function HoneypotPage() {
   }
 
   useEffect(() => {
-    loadEvents();
+    const first = setTimeout(loadEvents, 0);
+    // Refresh every 10 s so new attacks show up during a live demo
+    const timer = setInterval(loadEvents, 10000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, []);
 
   const filteredEvents = events.filter(event =>
@@ -69,7 +79,7 @@ export default function HoneypotPage() {
         </div>
         <div className="security-stat">
           <span>Decoy Endpoints</span>
-          <strong>5</strong>
+          <strong>8</strong>
         </div>
       </div>
 

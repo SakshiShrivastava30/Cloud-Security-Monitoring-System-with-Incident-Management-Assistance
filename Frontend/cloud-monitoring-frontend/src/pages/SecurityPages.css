@@ -274,6 +274,7 @@
 }
 
 .inline-control input,
+.inline-control select,
 .incident-controls textarea {
   min-width: 0;
   width: 100%;
@@ -367,4 +368,111 @@
     align-items: flex-start;
     flex-wrap: wrap;
   }
+}
+
+/* ===== Alert & Incident additions (ported from Sakshi's branch) ===== */
+.success-message {
+  padding: 12px;
+  background: #12382f;
+  color: #5eead4;
+  border: 1px solid #1f6b5a;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+
+.incident-toolbar {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.incident-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.incident-filters input {
+  min-width: 200px;
+  background: #17243b;
+  color: #e5e7eb;
+  border: 1px solid #34445f;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.incident-controls label {
+  color: #94a3b8;
+  font-size: 12px;
+  margin-bottom: -4px;
+}
+
+.recommendation-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.recommendation-box strong {
+  color: #7dd3fc;
+}
+
+.recommendation-box p {
+  margin: 4px 0 0;
+  color: #cbd5e1;
+}
+
+.resolved-note h4 {
+  margin: 0 0 6px;
+}
+
+.resolved-note p {
+  margin: 3px 0;
+}
+
+.activity-section {
+  margin-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.15);
+  padding-top: 10px;
+}
+
+.activity-toggle {
+  background: none;
+  border: none;
+  color: #38bdf8;
+  cursor: pointer;
+  padding: 0;
+  font-size: 13px;
+}
+
+.activity-list {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.activity-item {
+  padding: 8px 10px;
+  border-left: 2px solid #475569;
+  background: rgba(15, 23, 42, 0.5);
+  border-radius: 4px;
+}
+
+.activity-item strong {
+  font-size: 12px;
+  color: #e2e8f0;
+  text-transform: capitalize;
+}
+
+.activity-item p {
+  margin: 3px 0;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.activity-item small {
+  color: #94a3b8;
+  font-size: 11px;
 }

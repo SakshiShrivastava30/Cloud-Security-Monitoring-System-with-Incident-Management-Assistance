@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
+import { useDashboardSummary } from "../hooks/useDashboardSummary";
 
 const searchableModules = [
   {
@@ -37,10 +38,12 @@ export default function Topbar({
   role,
   search,
   setSearch,
-  notifications,
-  setNotifications,
   onOpenModule,
 }) {
+  // Bell shows how many alerts are still NEW (not yet acknowledged).
+  const { summary } = useDashboardSummary(24);
+  const notifications = summary?.alerts?.new ?? 0;
+
   const [showResults, setShowResults] = useState(false);
   const searchRef = useRef(null);
 
@@ -159,9 +162,9 @@ export default function Topbar({
         <button
           type="button"
           className="cm-icon-btn"
-          onClick={() => setNotifications(0)}
-          aria-label="Clear notifications"
-          title="Clear notifications"
+          onClick={() => onOpenModule?.("Alert Engine")}
+          aria-label={`${notifications} new alerts`}
+          title={`${notifications} new alert(s). Click to open the Alert Engine.`}
         >
           ♧
 

@@ -23,6 +23,11 @@ public class Team {
 
     private String description;
 
+    // HONEYPOT, IDENTITY_ACCESS, NETWORK_SECURITY, ENDPOINT_SECURITY,
+    // INFRASTRUCTURE or GENERAL. Used to recommend a team for new incidents.
+    @Column(name = "specialization", length = 100)
+    private String specialization;
+
     @ManyToMany(mappedBy = "teams")
     private Set<User> users = new HashSet<>();
 }

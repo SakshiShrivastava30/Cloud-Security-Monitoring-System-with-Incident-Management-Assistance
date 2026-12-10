@@ -20,6 +20,19 @@ public class Alert {
 
     private Long monitorEventId;
 
+    // Affected asset (filled when the event came from a discovered agent)
+    @Column(name = "asset_id")
+    private String assetId;
+
+    @Column(name = "asset_name")
+    private String assetName;
+
+    @Column(name = "asset_ip_address")
+    private String assetIpAddress;
+
+    @Column(name = "asset_provider")
+    private String assetProvider;
+
     @Column(nullable = false)
     private String ruleCode;
 
@@ -255,4 +268,16 @@ public class Alert {
     public void setResolvedAt(OffsetDateTime resolvedAt) {
         this.resolvedAt = resolvedAt;
     }
+
+    public String getAssetId() { return assetId; }
+    public void setAssetId(String assetId) { this.assetId = assetId; }
+
+    public String getAssetName() { return assetName; }
+    public void setAssetName(String assetName) { this.assetName = assetName; }
+
+    public String getAssetIpAddress() { return assetIpAddress; }
+    public void setAssetIpAddress(String assetIpAddress) { this.assetIpAddress = assetIpAddress; }
+
+    public String getAssetProvider() { return assetProvider; }
+    public void setAssetProvider(String assetProvider) { this.assetProvider = assetProvider; }
 }
