@@ -41,7 +41,30 @@ async function apiRequest(endpoint, options = {}) {
   return data;
 }
 
+function query(params) {
+  const parts = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+  return parts.length ? `?${parts.join("&")}` : "";
+}
+
 export const securityApi = {
+  // AUDIT TRAIL
+  getAuditLogs: (page = 0, size = 50, filters = {}) =>
+    apiRequest(`/api/audit${query({ page, size, ...filters })}`),
+
+  getAuditStats: () => apiRequest("/api/audit/stats"),
+
+  // Returns the CSV text (non-JSON responses come back as { message })
+  exportAuditCsv: async (filters = {}) =>
+    (await apiRequest(`/api/audit/export${query(filters)}`)).message || "",
+
+  // COMPLIANCE MANAGER
+  getCompliance: () => apiRequest("/api/compliance"),
+
+  // REPORT GENERATOR
+  generateReport: (type, from, to) =>
+    apiRequest(`/api/reports/${type}${query({ from, to })}`),
   
   // ALERTS
   

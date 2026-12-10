@@ -20,6 +20,9 @@ import PlaybooksPage from "./pages/PlaybooksPage";
 import LogManagement from "./pages/LogManagement";
 import VulnerabilityScanner from "./pages/VulnerabilityScanner";
 import HoneypotPage from "./pages/HoneypotPage";
+import AuditTrailPage from "./pages/AuditTrailPage";
+import ComplianceManagerPage from "./pages/ComplianceManagerPage";
+import ReportGeneratorPage from "./pages/ReportGeneratorPage";
 
 import "./App.css";
 
@@ -136,6 +139,9 @@ function App() {
     "Honeypot Monitoring",
     "User & Team Management",
     "System Activity Monitoring",
+    "Audit Trail",
+    "Compliance Manager",
+    "Report Generator",
   ];
 
   return (
@@ -226,6 +232,25 @@ function App() {
 
           {activeModule === "System Activity Monitoring" && (
             <SystemActivityPage />
+          )}
+
+          {/* GOVERNANCE: AUDIT TRAIL, COMPLIANCE, REPORTS */}
+
+          {activeModule === "Audit Trail" && role !== "Viewer" && (
+            <AuditTrailPage />
+          )}
+
+          {activeModule === "Audit Trail" && role === "Viewer" && (
+            <section className="cm-module-page">
+              <h1>Access Restricted</h1>
+              <p>The Audit Trail is available to Admins and Analysts.</p>
+            </section>
+          )}
+
+          {activeModule === "Compliance Manager" && <ComplianceManagerPage />}
+
+          {activeModule === "Report Generator" && (
+            <ReportGeneratorPage role={role} />
           )}
 
           {/* ADMIN RESTRICTION */}
