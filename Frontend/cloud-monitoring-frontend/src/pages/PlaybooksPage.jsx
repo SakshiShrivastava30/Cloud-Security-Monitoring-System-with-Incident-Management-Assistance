@@ -51,6 +51,16 @@ export default function PlaybooksPage({ role = "Viewer" }) {
 
   const selected = playbooks.find((p) => p.id === selectedId) || null;
 
+  // A playbook can only run on incidents of the same severity
+  // (incidents without a severity are matched on priority).
+  const matchingIncidents = selected
+    ? incidents.filter(
+        (i) =>
+          String(i.severity || i.priority || "").toUpperCase() ===
+          String(selected.severity || "").toUpperCase()
+      )
+    : [];
+
   // Load playbooks (and open incidents for the "Run" dropdown)
   useEffect(() => {
     let cancelled = false;
@@ -497,7 +507,7 @@ export default function PlaybooksPage({ role = "Viewer" }) {
                       onChange={(e) => setIncidentId(e.target.value)}
                     >
                       <option value="">No incident</option>
-                      {incidents.map((i) => (
+                      {matchingIncidents.map((i) => (
                         <option key={i.id} value={i.id}>
                           #{i.id} {i.title}
                           {i.severity ? ` (${i.severity})` : ""}
@@ -505,6 +515,11 @@ export default function PlaybooksPage({ role = "Viewer" }) {
                       ))}
                     </select>
                   </label>
+                  <p className="playbook-note wide">
+                    {matchingIncidents.length === 0
+                      ? `No open ${selected.severity} incidents. You can still run it without one.`
+                      : `Showing open ${selected.severity} incidents only.`}
+                  </p>
                   <div>
                     <button
                       className="resolve-btn"

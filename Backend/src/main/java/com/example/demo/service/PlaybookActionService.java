@@ -69,8 +69,9 @@ public class PlaybookActionService {
                 playbookId, action.getExecutionOrder())) {
 
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Execution order already exists for this playbook");
+                    HttpStatus.CONFLICT,
+                    "Step " + action.getExecutionOrder()
+                            + " already exists in this playbook. Use another order number.");
         }
 
         action.setActionType("NOTIFICATION");

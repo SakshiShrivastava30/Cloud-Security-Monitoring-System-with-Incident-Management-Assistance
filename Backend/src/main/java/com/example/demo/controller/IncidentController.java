@@ -2,6 +2,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.entity.Incident;
+import com.example.demo.entity.IncidentActivity;
 import com.example.demo.service.IncidentService;
 
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -173,6 +175,34 @@ public class IncidentController {
     }
 
     // ==========================================
+    // ASSIGN TEAM
+    // ==========================================
+
+    @PatchMapping("/{id}/team")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
+    public ResponseEntity<?> assignTeam(
+            @PathVariable Long id,
+            @RequestBody AssignTeamRequest request) {
+
+        Incident incident = incidentService.assignTeam(id, request.teamId());
+
+        return ResponseEntity.ok(Map.of(
+                "message", "Incident team assigned successfully",
+                "incident", incident
+        ));
+    }
+
+    // ==========================================
+    // ACTIVITY HISTORY (timeline)
+    // ==========================================
+
+    @GetMapping("/{id}/activities")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST', 'VIEWER')")
+    public ResponseEntity<List<IncidentActivity>> getActivities(@PathVariable Long id) {
+        return ResponseEntity.ok(incidentService.getIncidentActivities(id));
+    }
+
+    // ==========================================
     // DELETE INCIDENT
     // ==========================================
 
@@ -191,6 +221,8 @@ public class IncidentController {
     // ==========================================
     // REQUEST DTOs
     // ==========================================
+
+    public record AssignTeamRequest(Long teamId) {}
 
     public record CreateIncidentRequest(
             String title,

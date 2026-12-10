@@ -107,8 +107,12 @@ function DashboardStats({ onOpenModule }) {
     {
       icon: "♟",
       label: "Active Users",
-      value: "—",
-      detail: "Users API not connected",
+      value: summary ? summary.users.active : "...",
+      detail: summary
+        ? Object.entries(summary.users.byRole || {})
+            .map(([r, n]) => `${n} ${r.charAt(0) + r.slice(1).toLowerCase()}`)
+            .join(" · ") || "No users"
+        : "",
       color: "#159bff",
       module: "User & Team Management",
     },

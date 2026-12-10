@@ -41,17 +41,42 @@ async function apiRequest(endpoint, options = {}) {
   return data;
 }
 
+function query(params) {
+  const parts = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+  return parts.length ? `?${parts.join("&")}` : "";
+}
+
 export const securityApi = {
+  // AUDIT TRAIL
+  getAuditLogs: (page = 0, size = 50, filters = {}) =>
+    apiRequest(`/api/audit${query({ page, size, ...filters })}`),
+
+  getAuditStats: () => apiRequest("/api/audit/stats"),
+
+  // Returns the CSV text (non-JSON responses come back as { message })
+  exportAuditCsv: async (filters = {}) =>
+    (await apiRequest(`/api/audit/export${query(filters)}`)).message || "",
+
+  // COMPLIANCE MANAGER
+  getCompliance: () => apiRequest("/api/compliance"),
+
+  // REPORT GENERATOR
+  generateReport: (type, from, to) =>
+    apiRequest(`/api/reports/${type}${query({ from, to })}`),
   
   // ALERTS
   
 
-  getAlerts: (status = "") =>
+  getAlerts: (status = "", severity = "") =>
     apiRequest(
       `/api/alerts?page=0&size=100${
         status ? `&status=${status}` : ""
-      }`
+      }${severity ? `&severity=${severity}` : ""}`
     ),
+
+  getAlertStats: () => apiRequest("/api/alerts/stats"),
 
   acknowledgeAlert: (id) =>
     apiRequest(`/api/alerts/${id}/acknowledge`, {
@@ -69,6 +94,20 @@ export const securityApi = {
     }),
 
   
+  getAssets: () => apiRequest("/api/assets"),
+
+  getAssignees: () => apiRequest("/api/dashboard/assignees"),
+
+  getTeams: () => apiRequest("/api/dashboard/teams"),
+
+  assignIncidentTeam: (id, teamId) =>
+    apiRequest(`/api/incidents/${id}/team`, {
+      method: "PATCH",
+      body: JSON.stringify({ teamId }),
+    }),
+
+  getIncidentActivities: (id) => apiRequest(`/api/incidents/${id}/activities`),
+
   // PLAYBOOK AUTOMATION
 
   getPlaybooks: () => apiRequest("/api/playbooks"),
@@ -174,7 +213,11 @@ export const securityApi = {
         filters.severity && filters.severity !== "ALL"
           ? `&severity=${encodeURIComponent(filters.severity)}`
           : ""
-      }${filters.notable ? "&notable=true" : ""}`,
+      }${filters.notable ? "&notable=true" : ""}${
+        filters.from ? `&from=${encodeURIComponent(filters.from)}` : ""
+      }${filters.to ? `&to=${encodeURIComponent(filters.to)}` : ""}${
+        filters.sort ? `&sort=${encodeURIComponent(filters.sort)}` : ""
+      }`,
       {
         method: "GET",
         ...options,

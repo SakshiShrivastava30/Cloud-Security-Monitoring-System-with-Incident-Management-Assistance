@@ -15,7 +15,21 @@ const emptyUser = {
 const emptyTeam = {
   name: "",
   description: "",
+  specialization: "GENERAL",
 };
+
+// Used to recommend the right team when an incident is created
+const SPECIALIZATIONS = [
+  { value: "HONEYPOT", label: "Honeypot / Credential Threats" },
+  { value: "IDENTITY_ACCESS", label: "Identity & Access" },
+  { value: "NETWORK_SECURITY", label: "Network Security" },
+  { value: "ENDPOINT_SECURITY", label: "Endpoint / File & Malware" },
+  { value: "INFRASTRUCTURE", label: "Infrastructure" },
+  { value: "GENERAL", label: "General Security" },
+];
+
+const specializationLabel = (value) =>
+  SPECIALIZATIONS.find((s) => s.value === value)?.label || "General Security";
 
 function getToken() {
   return (
@@ -238,6 +252,7 @@ export default function Management() {
     setTeamForm({
       name: team.name || "",
       description: team.description || "",
+      specialization: team.specialization || "GENERAL",
     });
 
     setActiveTab("teams");
@@ -580,6 +595,20 @@ export default function Management() {
                 }
               />
 
+              <select
+                value={teamForm.specialization}
+                onChange={(e) =>
+                  setTeamForm({ ...teamForm, specialization: e.target.value })
+                }
+                title="Specialization (used for automatic team recommendation)"
+              >
+                {SPECIALIZATIONS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+
               <button type="submit" className="primary-btn">
                 {editingTeamId ? "Update Team" : "Create Team"}
               </button>
@@ -606,6 +635,10 @@ export default function Management() {
 
                   <p>
                     {team.description || "No description available"}
+                  </p>
+
+                  <p style={{ color: "#7dd3fc", fontSize: 13 }}>
+                    Specialization: {specializationLabel(team.specialization)}
                   </p>
 
                   <div className="team-card-info">

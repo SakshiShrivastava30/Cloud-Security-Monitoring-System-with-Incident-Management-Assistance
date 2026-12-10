@@ -1,6 +1,7 @@
 
 package com.example.demo.controller;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
@@ -23,6 +24,7 @@ public class PlaybookActionController {
 
     // Create action
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED) // 201, idea from Bhuvan's v6
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
     public PlaybookAction createAction(
             @PathVariable Long playbookId,

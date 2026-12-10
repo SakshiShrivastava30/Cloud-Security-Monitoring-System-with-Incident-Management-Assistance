@@ -64,13 +64,15 @@ public class ManagementController {
 
     public record TeamRequest(
             String name,
-            String description
+            String description,
+            String specialization
     ) {}
 
     public record TeamResponse(
             Long id,
             String name,
             String description,
+            String specialization,
             int members,
             List<Long> memberIds,
             List<String> memberNames
@@ -88,6 +90,22 @@ public class ManagementController {
         return teamRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Team not found"));
+    }
+
+    private static final Set<String> SPECIALIZATIONS = Set.of(
+            "HONEYPOT", "IDENTITY_ACCESS", "NETWORK_SECURITY",
+            "ENDPOINT_SECURITY", "INFRASTRUCTURE", "GENERAL");
+
+    private String normalizeSpecialization(String specialization) {
+        if (specialization == null || specialization.isBlank()) {
+            return "GENERAL";
+        }
+        String value = specialization.trim().toUpperCase();
+        if (!SPECIALIZATIONS.contains(value)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Invalid team specialization. Use one of " + SPECIALIZATIONS);
+        }
+        return value;
     }
 
     private String validateRole(String role) {
@@ -121,6 +139,7 @@ public class ManagementController {
                 team.getId(),
                 team.getName(),
                 team.getDescription(),
+                team.getSpecialization() == null ? "GENERAL" : team.getSpecialization(),
                 team.getUsers().size(),
                 team.getUsers().stream().map(User::getId).toList(),
                 team.getUsers().stream().map(User::getName).toList()
@@ -278,6 +297,7 @@ public class ManagementController {
         Team team = new Team();
         team.setName(name);
         team.setDescription(request.description());
+        team.setSpecialization(normalizeSpecialization(request.specialization()));
 
         Team savedTeam = teamRepository.save(team);
 
@@ -308,6 +328,7 @@ public class ManagementController {
 
         team.setName(name);
         team.setDescription(request.description());
+        team.setSpecialization(normalizeSpecialization(request.specialization()));
 
         return toTeamResponse(teamRepository.save(team));
     }

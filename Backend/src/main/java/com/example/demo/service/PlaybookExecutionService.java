@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.demo.entity.Incident;
@@ -47,7 +48,9 @@ public class PlaybookExecutionService {
         this.incidentRepository = incidentRepository;
     }
 
-    // Execute a playbook
+    // Execute a playbook. All-or-nothing (idea from Bhuvan's v6): if anything
+    // crashes mid-run, no half-saved execution records are left behind.
+    @Transactional
     public PlaybookExecution executePlaybook(Long playbookId, Long incidentId) {
 
         // 1. Find playbook
@@ -92,6 +95,19 @@ public class PlaybookExecutionService {
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
                             "Incident not found"));
+
+            // Only run a playbook on an incident of the same severity
+            // (idea from Bhuvan's v6; incidents without severity use priority)
+            String incidentLevel = incident.getSeverity() != null
+                    ? incident.getSeverity() : incident.getPriority();
+            if (incidentLevel != null && playbook.getSeverity() != null
+                    && !playbook.getSeverity().equalsIgnoreCase(incidentLevel)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "This " + playbook.getSeverity() + " playbook can only run on "
+                                + playbook.getSeverity() + " incidents (incident is "
+                                + incidentLevel.toUpperCase() + ")");
+            }
 
             execution.setIncident(incident);
         }

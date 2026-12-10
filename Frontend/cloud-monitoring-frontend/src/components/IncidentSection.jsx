@@ -1,93 +1,143 @@
 
 import Panel from "./panel";
 
-const providers = [
-  {
-    name: "AWS",
-    logo: "aws",
-    count: 56,
-    score: 95,
-    color: "#00d6a0",
-    status: "Healthy",
-  },
-  {
-    name: "Azure",
-    logo: "Azure",
-    count: 3,
-    score: 90,
-    color: "#168dff",
-    status: "Healthy",
-  },
-  {
-    name: "Google Cloud",
-    logo: "Google Cloud",
-    count: 42,
-    score: 88,
-    color: "#ffc21b",
-    status: "Degraded",
-  },
-];
+import { useDashboardSummary } from "../hooks/useDashboardSummary";
 
-const assets = [
-  ["prod-ec-01", 92, "AWS", "Critical"],
-  ["db-server", 78, "Azure", "High"],
-  ["web-app", 65, "GCP", "Medium"],
-  ["storage-bucket", 52, "AWS", "Medium"],
-  ["k8s-cluster", 40, "Azure", "Low"],
-];
+// Database values (CRITICAL, IN_PROGRESS...) -> existing pill classes (Critical, InProgress...)
+function pillClass(value) {
+  return String(value || "")
+    .toLowerCase()
+    .split(/[_\s]+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join("");
+}
 
-function CloudProviderStatus() {
+function label(value) {
+  return String(value || "-")
+    .toLowerCase()
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function timeAgo(value) {
+  if (!value) return "-";
+  const seconds = Math.max(0, (Date.now() - new Date(value).getTime()) / 1000);
+  if (Number.isNaN(seconds)) return "-";
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  return `${Math.floor(seconds / 86400)} d ago`;
+}
+
+function riskLevel(score, criticality) {
+  if (score >= 85) return "Critical";
+  if (score >= 70) return "High";
+  if (score >= 40) return "Medium";
+  const c = pillClass(criticality);
+  return ["Critical", "High", "Medium", "Low"].includes(c) ? c : "Low";
+}
+
+const PROVIDER_COLORS = {
+  "On-Premise": "#04d9f5",
+  AWS: "#ff9f1c",
+  Azure: "#168dff",
+  GCP: "#ffc21b",
+};
+
+// Replaces the old hardcoded "Cloud Provider Status" panel with real
+// asset counts per provider and live monitoring-agent status.
+function InfrastructureStatus({ assets, onOpenModule }) {
+  const providers = assets?.byProvider || [];
+  const agents = assets?.agents;
+
   return (
-    <Panel title="Cloud Provider Status">
-      <div className="cm-provider-grid">
-        {providers.map((provider) => (
-          <article className="cm-provider" key={provider.name}>
-            {provider.logo && (
-              <div style={{ fontSize: 22, fontWeight: 800 }}>
-                {provider.logo}
-              </div>
-            )}
+    <Panel
+      title="Infrastructure Status"
+      action="View All"
+      onAction={() => onOpenModule("Asset Inventory")}
+    >
+      {!assets ? (
+        <div className="cm-empty">Loading…</div>
+      ) : providers.length === 0 ? (
+        <div className="cm-empty">
+          No assets yet. Start the monitoring agent or add an asset.
+        </div>
+      ) : (
+        <div className="cm-provider-grid">
+          {providers.slice(0, 3).map((p) => {
+            // Health = share of this provider's assets with no weaknesses found
+            const health = p.count ? Math.round((p.clean / p.count) * 100) : 0;
+            const status = p.highRisk > 0
+              ? "At Risk"
+              : health < 100
+                ? "Needs Attention"
+                : "Healthy";
+            return (
+              <article className="cm-provider" key={p.provider}>
+                <div style={{ fontSize: 18, fontWeight: 800 }}>
+                  {p.provider}
+                </div>
+                <div className="cm-provider-count">
+                  {p.count} asset{p.count === 1 ? "" : "s"} ·{" "}
+                  {p.vulnerabilities} weakness
+                  {p.vulnerabilities === 1 ? "" : "es"}
+                </div>
+                <div className="cm-provider-score">{health}%</div>
+                <div className="cm-progress">
+                  <span
+                    style={{
+                      width: `${health}%`,
+                      background: PROVIDER_COLORS[p.provider] || "#00d6a0",
+                    }}
+                  />
+                </div>
+                <div
+                  className="cm-provider-status"
+                  style={{
+                    color:
+                      status === "Healthy"
+                        ? "#00dfaa"
+                        : status === "At Risk"
+                          ? "#ff5c7a"
+                          : "#ffad17",
+                  }}
+                >
+                  ● &nbsp;{status}
+                  {p.agents > 0 && (
+                    <span style={{ color: "#a4bed7" }}>
+                      {" "}· {p.agentsOnline}/{p.agents} agents online
+                    </span>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
-            <div className="cm-provider-name">
-              {provider.name}
-            </div>
-
-            <div className="cm-provider-count">
-              {provider.count} resources
-            </div>
-
-            <div className="cm-provider-score">
-              {provider.score}%
-            </div>
-
-            <div className="cm-progress">
-              <span
-                style={{
-                  width: `${provider.score}%`,
-                  background: provider.color,
-                }}
-              />
-            </div>
-
-            <div
-              className="cm-provider-status"
-              style={{
-                color:
-                  provider.status === "Healthy"
-                    ? "#00dfaa"
-                    : "#ffad17",
-              }}
-            >
-              ● &nbsp;{provider.status}
-            </div>
-          </article>
-        ))}
-      </div>
+      {agents && agents.total > 0 && (
+        <div className="cm-agent-status">
+          <strong>Monitoring agents:</strong>{" "}
+          <span style={{ color: "#00dfaa" }}>{agents.online} online</span>
+          {" · "}
+          <span style={{ color: agents.total - agents.online ? "#ffad17" : "#a4bed7" }}>
+            {agents.total - agents.online} offline
+          </span>
+          <small>
+            {agents.list
+              ?.slice(0, 3)
+              .map((a) => `${a.name} ${a.online ? "online" : `last seen ${timeAgo(a.lastSeen)}`}`)
+              .join(" · ")}
+          </small>
+        </div>
+      )}
     </Panel>
   );
 }
 
-function RiskyAssets({ onOpenModule }) {
+function RiskyAssets({ assets, onOpenModule }) {
+  const rows = assets?.topRisky || [];
+
   return (
     <Panel
       title="Top Risky Assets"
@@ -100,31 +150,36 @@ function RiskyAssets({ onOpenModule }) {
           <thead>
             <tr>
               <th>Asset Name</th>
-              <th>Risk Score</th>
+              <th>Risk</th>
+              <th title="Security weaknesses found">Issues</th>
               <th>Provider</th>
               <th>Status</th>
             </tr>
           </thead>
 
           <tbody>
-            {assets.map(([name, score, provider, status]) => (
-              <tr key={name}>
-                <td>{name}</td>
-                <td>
-                  <span className={`cm-pill ${status}`}>
-                    {score}
-                  </span>
-                </td>
-                <td>{provider}</td>
-                <td>
-                  <span className={`cm-pill ${status}`}>
-                    {status}
-                  </span>
-                </td>
-              </tr>
-            ))}
+            {rows.map((asset) => {
+              const level = riskLevel(asset.riskScore, asset.criticality);
+              return (
+                <tr key={asset.id}>
+                  <td>{asset.name}</td>
+                  <td>
+                    <span className={`cm-pill ${level}`}>{asset.riskScore}</span>
+                  </td>
+                  <td>{asset.vulnerabilities}</td>
+                  <td>{asset.provider || "-"}</td>
+                  <td>
+                    <span className={`cm-pill ${level}`}>{level}</span>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
+
+        {assets && rows.length === 0 && (
+          <div className="cm-empty">No assets registered yet.</div>
+        )}
       </div>
     </Panel>
   );
@@ -148,7 +203,7 @@ function QuickActions({ onCreateIncident, onOpenModule }) {
       icon: "▶",
       label: "Execute Playbook",
       action: () => onOpenModule("Playbook Automation"),
-      enabled: false,
+      enabled: Boolean(onOpenModule),
     },
     {
       icon: "▤",
@@ -213,36 +268,30 @@ function RecentIncidents({
               <th>Title</th>
               <th>Severity</th>
               <th>Status</th>
-              <th>Affected Asset</th>
+              <th>Source</th>
               <th>Assigned To</th>
-              <th>Time</th>
+              <th>Created</th>
             </tr>
           </thead>
 
           <tbody>
             {incidents.map((incident) => (
               <tr key={incident.id}>
-                <td>{incident.id}</td>
+                <td>INC-{String(incident.id).padStart(3, "0")}</td>
                 <td>{incident.title}</td>
                 <td>
-                  <span
-                    className={`cm-pill ${incident.severity}`}
-                  >
-                    ✦ {incident.severity}
+                  <span className={`cm-pill ${pillClass(incident.severity)}`}>
+                    ✦ {label(incident.severity)}
                   </span>
                 </td>
                 <td>
-                  <span
-                    className={`cm-pill ${
-                      String(incident.status).replace(/\s/g, "")
-                    }`}
-                  >
-                    {incident.status}
+                  <span className={`cm-pill ${pillClass(incident.status)}`}>
+                    {label(incident.status)}
                   </span>
                 </td>
-                <td>{incident.asset}</td>
-                <td>{incident.owner}</td>
-                <td>{incident.time}</td>
+                <td>{incident.alertId ? `Alert #${incident.alertId}` : "Manual"}</td>
+                <td>{incident.assignedTo || "Unassigned"}</td>
+                <td>{timeAgo(incident.createdAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -250,7 +299,7 @@ function RecentIncidents({
 
         {incidents.length === 0 && (
           <div className="cm-empty">
-            No incidents match your search.
+            No incidents yet.
           </div>
         )}
       </div>
@@ -259,7 +308,8 @@ function RecentIncidents({
 }
 
 function IncidentAssistance({
-  incidents,
+  openIncidents,
+  openCount,
   onGetAssistance,
   onOpenModule,
 }) {
@@ -281,10 +331,6 @@ function IncidentAssistance({
     },
   ];
 
-  const openIncidents = incidents.filter(
-    (incident) =>
-      String(incident.status).toLowerCase() !== "resolved"
-  );
 
   return (
     <Panel
@@ -313,17 +359,17 @@ function IncidentAssistance({
         <div className="cm-assist-list-head">
           <span>Open Incidents Needing Assistance</span>
           <span style={{ color: "#00d7f4" }}>
-            {openIncidents.length} open
+            {openCount} open
           </span>
         </div>
 
         {openIncidents.slice(0, 3).map((incident) => (
           <div className="cm-assist-row" key={incident.id}>
-            <span>{incident.id}</span>
+            <span>INC-{String(incident.id).padStart(3, "0")}</span>
             <span>{incident.title}</span>
 
-            <span className={`cm-pill ${incident.severity}`}>
-              {incident.severity}
+            <span className={`cm-pill ${pillClass(incident.severity)}`}>
+              {label(incident.severity)}
             </span>
 
             <button
@@ -347,24 +393,34 @@ function IncidentAssistance({
 }
 
 function IncidentSection({
-  incidents = [],
   search = "",
   onCreateIncident,
   onOpenModule,
   onGetAssistance,
 }) {
-  const filteredIncidents = incidents.filter((incident) =>
-    `${incident.id} ${incident.title} ${incident.asset} ${incident.owner}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+  const { summary } = useDashboardSummary(24);
+  const recent = summary?.incidents?.recent || [];
+  const query = search.trim().toLowerCase();
+  const filteredIncidents = query
+    ? recent.filter((incident) =>
+        `INC-${String(incident.id).padStart(3, "0")} ${incident.title} ${incident.assignedTo || ""}`
+          .toLowerCase()
+          .includes(query)
+      )
+    : recent;
 
   return (
     <>
       <div className="cm-grid-bottom">
-        <CloudProviderStatus />
+        <InfrastructureStatus
+          assets={summary?.assets}
+          onOpenModule={onOpenModule}
+        />
 
-        <RiskyAssets onOpenModule={onOpenModule} />
+        <RiskyAssets
+          assets={summary?.assets}
+          onOpenModule={onOpenModule}
+        />
 
         <QuickActions
           onCreateIncident={onCreateIncident}
@@ -379,7 +435,8 @@ function IncidentSection({
         />
 
         <IncidentAssistance
-          incidents={incidents}
+          openIncidents={summary?.incidents?.openList || []}
+          openCount={summary?.incidents?.open ?? 0}
           onGetAssistance={onGetAssistance}
           onOpenModule={onOpenModule}
         />

@@ -37,24 +37,12 @@ function Sidebar({
 
     async function loadCounts() {
       try {
-        const [alertData, incidentData] = await Promise.all([
-          securityApi.getAlerts(),
-          securityApi.getIncidents(),
-        ]);
+        // Badges show OPEN items only (before: every alert ever, incl. resolved)
+        const summary = await securityApi.getDashboardSummary(24);
 
         if (mounted) {
-          setAlertCount(
-            alertData.totalElements ??
-              alertData.alerts?.length ??
-              0
-          );
-
-          setIncidentCount(
-            incidentData.totalElements ??
-              incidentData.content?.length ??
-              incidentData.length ??
-              0
-          );
+          setAlertCount(summary?.alerts?.open ?? 0);
+          setIncidentCount(summary?.incidents?.open ?? 0);
         }
       } catch (error) {
         console.error(

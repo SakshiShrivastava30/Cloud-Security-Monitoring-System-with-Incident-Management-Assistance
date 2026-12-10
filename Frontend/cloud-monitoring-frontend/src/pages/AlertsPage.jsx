@@ -1,49 +1,72 @@
-
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { securityApi } from "../services/securityApi";
 import "./SecurityPages.css";
 
+// Alert Management: our rule engine + grouping, with Sakshi's additions
+// (severity filter, status overview, affected asset, action progress).
+
+const formatDate = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+};
+
+const upper = (value) => String(value || "").toUpperCase();
+
 export default function AlertsPage() {
   const [alerts, setAlerts] = useState([]);
+  const [stats, setStats] = useState({});
+  const [incidentByAlert, setIncidentByAlert] = useState({});
   const [status, setStatus] = useState("");
+  const [severity, setSeverity] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionLoading, setActionLoading] = useState(null);
 
-  async function loadAlerts() {
+  const loadAlerts = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
-      const data = await securityApi.getAlerts(status);
-      setAlerts(data.alerts || []);
+      const [data, counts, incidents] = await Promise.all([
+        securityApi.getAlerts(status, severity),
+        securityApi.getAlertStats(),
+        securityApi.getIncidents(),
+      ]);
+      setAlerts(data.alerts || data.content || []);
+      setStats(counts || {});
+      const map = {};
+      for (const inc of incidents.content || incidents.incidents || []) {
+        if (inc.alertId) map[inc.alertId] = inc.id;
+      }
+      setIncidentByAlert(map);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Unable to load alerts.");
     } finally {
       setLoading(false);
     }
-  }
+  }, [status, severity]);
 
   useEffect(() => {
-    loadAlerts();
-  }, [status]);
+    const timer = setTimeout(loadAlerts, 0);
+    return () => clearTimeout(timer);
+  }, [loadAlerts]);
 
   async function performAction(action, id) {
     try {
-      if (action === "acknowledge") {
-        await securityApi.acknowledgeAlert(id);
-      } else if (action === "resolve") {
-        await securityApi.resolveAlert(id);
-      } else if (action === "incident") {
-        await securityApi.createIncidentFromAlert(id);
-      }
-
+      setActionLoading(`${action}-${id}`);
+      setError("");
+      if (action === "acknowledge") await securityApi.acknowledgeAlert(id);
+      if (action === "resolve") await securityApi.resolveAlert(id);
+      if (action === "incident") await securityApi.createIncidentFromAlert(id);
       await loadAlerts();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Unable to update alert.");
+    } finally {
+      setActionLoading(null);
     }
   }
 
-  const criticalCount = alerts.filter(a => a.severity === "CRITICAL").length;
-  const highCount = alerts.filter(a => a.severity === "HIGH").length;
+  const n = (key) => stats[key] ?? 0;
 
   return (
     <div className="security-page">
@@ -51,27 +74,51 @@ export default function AlertsPage() {
         <div>
           <p className="eyebrow">SECURITY OPERATIONS</p>
           <h1>Alert Management</h1>
-          <p>Monitor, investigate and respond to security alerts.</p>
+          <p>
+            Alerts raised automatically by the rule engine. HIGH and CRITICAL
+            alerts open an incident on their own.
+          </p>
         </div>
-        <button className="refresh-btn" onClick={loadAlerts}>↻ Refresh</button>
+        <button className="refresh-btn" onClick={loadAlerts} disabled={loading}>
+          ↻ Refresh
+        </button>
       </div>
 
       <div className="security-stats">
         <div className="security-stat">
           <span>Total Alerts</span>
-          <strong>{alerts.length}</strong>
+          <strong>{n("total")}</strong>
         </div>
         <div className="security-stat critical">
-          <span>Critical Alerts</span>
-          <strong>{criticalCount}</strong>
+          <span>Critical</span>
+          <strong>{n("CRITICAL")}</strong>
         </div>
         <div className="security-stat high">
-          <span>High Severity</span>
-          <strong>{highCount}</strong>
+          <span>High</span>
+          <strong>{n("HIGH")}</strong>
         </div>
         <div className="security-stat">
-          <span>New Alerts</span>
-          <strong>{alerts.filter(a => a.status === "NEW").length}</strong>
+          <span>Medium / Low</span>
+          <strong>{n("MEDIUM") + n("LOW")}</strong>
+        </div>
+      </div>
+
+      <div className="security-stats">
+        <div className="security-stat">
+          <span>New</span>
+          <strong>{n("NEW")}</strong>
+        </div>
+        <div className="security-stat">
+          <span>Acknowledged</span>
+          <strong>{n("ACKNOWLEDGED")}</strong>
+        </div>
+        <div className="security-stat">
+          <span>Resolved</span>
+          <strong>{n("RESOLVED")}</strong>
+        </div>
+        <div className="security-stat">
+          <span>With Incident</span>
+          <strong>{Object.keys(incidentByAlert).length}</strong>
         </div>
       </div>
 
@@ -79,37 +126,51 @@ export default function AlertsPage() {
         <div className="table-toolbar">
           <div>
             <h2>Security Alerts</h2>
-            <p>Review and manage detected threats.</p>
+            <p>Newest 100 alerts for the selected filters.</p>
           </div>
 
-          <select value={status} onChange={e => setStatus(e.target.value)}>
-            <option value="">All Statuses</option>
-            <option value="NEW">New</option>
-            <option value="ACKNOWLEDGED">Acknowledged</option>
-            <option value="RESOLVED">Resolved</option>
-          </select>
+          <div className="inline-control">
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">All Statuses</option>
+              <option value="NEW">New</option>
+              <option value="ACKNOWLEDGED">Acknowledged</option>
+              <option value="RESOLVED">Resolved</option>
+            </select>
+            <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
+              <option value="">All Severities</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="LOW">Low</option>
+            </select>
+          </div>
         </div>
 
         {error && <div className="error-message">{error}</div>}
-        {loading ? <p className="empty-state">Loading alerts...</p> :
-          alerts.length === 0 ? (
-            <p className="empty-state">No alerts found for this filter.</p>
-          ) : (
-            <div className="table-scroll">
-              <table className="security-table">
-                <thead>
-                  <tr>
-                    <th>Alert</th>
-                    <th>Rule</th>
-                    <th>Severity</th>
-                    <th>Source</th>
-                    <th>Status</th>
-                    <th>Detected</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {alerts.map(alert => (
+
+        {loading && alerts.length === 0 ? (
+          <p className="empty-state">Loading alerts...</p>
+        ) : alerts.length === 0 ? (
+          <p className="empty-state">No alerts found for these filters.</p>
+        ) : (
+          <div className="table-scroll">
+            <table className="security-table">
+              <thead>
+                <tr>
+                  <th>Alert</th>
+                  <th>Severity</th>
+                  <th>Asset</th>
+                  <th>Status</th>
+                  <th>Detected</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {alerts.map((alert) => {
+                  const current = upper(alert.status);
+                  const incidentId = incidentByAlert[alert.id];
+                  const busy = (a) => actionLoading === `${a}-${alert.id}`;
+                  return (
                     <tr key={alert.id}>
                       <td>
                         <strong>{alert.title}</strong>
@@ -124,53 +185,77 @@ export default function AlertsPage() {
                             About: {alert.groupKey.replace(/^[a-z-]+:/, "")}
                           </small>
                         )}
-                        <small>ID: #{alert.id}</small>
+                        <small>
+                          #{alert.id} · {alert.ruleCode}
+                          {alert.sourceIp ? ` · from ${alert.sourceIp}` : ""}
+                        </small>
                       </td>
-                      <td>{alert.ruleCode}</td>
                       <td>
                         <span className={`severity ${String(alert.severity).toLowerCase()}`}>
                           {alert.severity}
                         </span>
                       </td>
-                      <td>{alert.source || "—"}</td>
                       <td>
-                        <span className={`status-pill ${String(alert.status).toLowerCase()}`}>
-                          {alert.status}
-                        </span>
+                        {alert.assetName ? (
+                          <>
+                            <strong>{alert.assetName}</strong>
+                            <small>{alert.assetIpAddress || "IP unknown"}</small>
+                          </>
+                        ) : (
+                          <small>{alert.source || "Not linked"}</small>
+                        )}
                       </td>
                       <td>
-                        {alert.createdAt ? new Date(alert.createdAt).toLocaleString() : "—"}
+                        <span className={`status-pill ${current.toLowerCase()}`}>{current}</span>
+                      </td>
+                      <td>
+                        {formatDate(alert.createdAt)}
                         {alert.occurrenceCount > 1 && (
                           <small style={{ display: "block", color: "#ff8a00" }}>
-                            Seen {alert.occurrenceCount}× · last{" "}
-                            {alert.lastSeenAt ? new Date(alert.lastSeenAt).toLocaleString() : "—"}
+                            Seen {alert.occurrenceCount}× · last {formatDate(alert.lastSeenAt)}
                           </small>
                         )}
                       </td>
                       <td>
                         <div className="action-group">
-                          {alert.status === "NEW" && (
-                            <button onClick={() => performAction("acknowledge", alert.id)}>
-                              Acknowledge
+                          {current === "NEW" && (
+                            <button
+                              disabled={Boolean(actionLoading)}
+                              onClick={() => performAction("acknowledge", alert.id)}
+                            >
+                              {busy("acknowledge") ? "Updating..." : "Acknowledge"}
                             </button>
                           )}
-                          {alert.status !== "RESOLVED" && (
-                            <button onClick={() => performAction("resolve", alert.id)}>
-                              Resolve
+                          {current !== "RESOLVED" && (
+                            <button
+                              disabled={Boolean(actionLoading)}
+                              onClick={() => performAction("resolve", alert.id)}
+                            >
+                              {busy("resolve") ? "Updating..." : "Resolve"}
                             </button>
                           )}
-                          <button className="secondary-action"
-                            onClick={() => performAction("incident", alert.id)}>
-                            Create Incident
-                          </button>
+                          {incidentId ? (
+                            <span className="resolved-note">
+                              Incident INC-{String(incidentId).padStart(3, "0")}
+                            </span>
+                          ) : (
+                            <button
+                              className="secondary-action"
+                              disabled={Boolean(actionLoading)}
+                              onClick={() => performAction("incident", alert.id)}
+                            >
+                              {busy("incident") ? "Creating..." : "Create Incident"}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

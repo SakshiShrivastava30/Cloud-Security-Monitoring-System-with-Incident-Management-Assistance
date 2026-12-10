@@ -17,39 +17,15 @@ import SystemActivityPage from "./pages/SystemActivityPage";
 import AlertsPage from "./pages/AlertsPage";
 import IncidentsPage from "./pages/IncidentsPage";
 import PlaybooksPage from "./pages/PlaybooksPage";
+import LogManagement from "./pages/LogManagement";
+import VulnerabilityScanner from "./pages/VulnerabilityScanner";
 import HoneypotPage from "./pages/HoneypotPage";
+import AuditTrailPage from "./pages/AuditTrailPage";
+import ComplianceManagerPage from "./pages/ComplianceManagerPage";
+import ReportGeneratorPage from "./pages/ReportGeneratorPage";
 
 import "./App.css";
 
-const initialIncidents = [
-  {
-    id: "INC-001",
-    title: "Unauthorized Access Attempt",
-    severity: "Critical",
-    status: "Open",
-    asset: "AWS EC2",
-    owner: "Priya Singh",
-    time: "10 min ago",
-  },
-  {
-    id: "INC-002",
-    title: "Suspicious API Activity",
-    severity: "High",
-    status: "In Progress",
-    asset: "Azure App",
-    owner: "Rahul Mehta",
-    time: "45 min ago",
-  },
-  {
-    id: "INC-003",
-    title: "Malware Detected",
-    severity: "High",
-    status: "Open",
-    asset: "GCP VM",
-    owner: "Anita Verma",
-    time: "1 hour ago",
-  },
-];
 
 function getUserRole(token) {
   if (!token) return "Viewer";
@@ -102,10 +78,6 @@ function App() {
   );
 
   const [search, setSearch] = useState("");
-  const [notifications, setNotifications] = useState(3);
-
-  const [incidents] = useState(initialIncidents);
-
   const handleAuthenticated = (jwtToken) => {
     if (!jwtToken) {
       console.error("JWT token not received.");
@@ -162,9 +134,14 @@ function App() {
     "Alert Engine",
     "Incident Management",
     "Playbook Automation",
+    "Log Management (SIEM)",
+    "Vulnerability Scanner",
     "Honeypot Monitoring",
     "User & Team Management",
     "System Activity Monitoring",
+    "Audit Trail",
+    "Compliance Manager",
+    "Report Generator",
   ];
 
   return (
@@ -174,8 +151,6 @@ function App() {
         search={search}
         setSearch={setSearch}
         role={role}
-        notifications={notifications}
-        setNotifications={setNotifications}
         onOpenModule={handleOpenModule}
       />
 
@@ -194,7 +169,6 @@ function App() {
           {activeModule === "Dashboard / Overview" && (
             <>
               <DashboardStats
-                incidents={incidents}
                 onOpenModule={handleOpenModule}
               />
 
@@ -203,7 +177,6 @@ function App() {
               />
 
               <IncidentSection
-                incidents={incidents}
                 search={search}
                 onCreateIncident={handleCreateIncident}
                 onOpenModule={handleOpenModule}
@@ -236,6 +209,12 @@ function App() {
             <PlaybooksPage role={role} />
           )}
 
+          {/* LOG MANAGEMENT + VULNERABILITY SCANNER (UI by Prachi, real data) */}
+
+          {activeModule === "Log Management (SIEM)" && <LogManagement />}
+
+          {activeModule === "Vulnerability Scanner" && <VulnerabilityScanner />}
+
           {/* HONEYPOT MONITORING */}
 
           {activeModule === "Honeypot Monitoring" && (
@@ -253,6 +232,25 @@ function App() {
 
           {activeModule === "System Activity Monitoring" && (
             <SystemActivityPage />
+          )}
+
+          {/* GOVERNANCE: AUDIT TRAIL, COMPLIANCE, REPORTS */}
+
+          {activeModule === "Audit Trail" && role !== "Viewer" && (
+            <AuditTrailPage />
+          )}
+
+          {activeModule === "Audit Trail" && role === "Viewer" && (
+            <section className="cm-module-page">
+              <h1>Access Restricted</h1>
+              <p>The Audit Trail is available to Admins and Analysts.</p>
+            </section>
+          )}
+
+          {activeModule === "Compliance Manager" && <ComplianceManagerPage />}
+
+          {activeModule === "Report Generator" && (
+            <ReportGeneratorPage role={role} />
           )}
 
           {/* ADMIN RESTRICTION */}

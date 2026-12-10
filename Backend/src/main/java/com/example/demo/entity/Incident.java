@@ -38,6 +38,14 @@ public class Incident {
 
     private Long createdByUserId;
 
+    // Team handling the incident (recommended automatically, can be changed)
+    private Long assignedTeamId;
+
+    @Column(name = "team_recommendation_reason", columnDefinition = "TEXT")
+    private String teamRecommendationReason;
+
+    private Long resolvedByUserId;
+
     // Resolution information
     @Column(columnDefinition = "TEXT")
     private String resolutionNotes;
@@ -172,4 +180,13 @@ public class Incident {
     public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+    public Long getAssignedTeamId() { return assignedTeamId; }
+    public void setAssignedTeamId(Long assignedTeamId) { this.assignedTeamId = assignedTeamId; }
+
+    public String getTeamRecommendationReason() { return teamRecommendationReason; }
+    public void setTeamRecommendationReason(String reason) { this.teamRecommendationReason = reason; }
+
+    public Long getResolvedByUserId() { return resolvedByUserId; }
+    public void setResolvedByUserId(Long resolvedByUserId) { this.resolvedByUserId = resolvedByUserId; }
 }
