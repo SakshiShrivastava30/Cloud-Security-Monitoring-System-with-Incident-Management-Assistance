@@ -71,14 +71,9 @@ public class AlertController {
         Page<Alert> result = alertService.getAlerts(
                 alertStatus,
                 alertSeverity,
-                PageRequest.of(
-                        page,
-                        size,
-                        Sort.by(
-                                Sort.Direction.DESC,
-                                "createdAt"
-                        )
-                )
+                // ordered by latest activity inside the service, so an alert
+                // that just repeated (e.g. honeypot hit again) is shown at the top
+                PageRequest.of(page, size)
         );
 
         return ResponseEntity.ok(

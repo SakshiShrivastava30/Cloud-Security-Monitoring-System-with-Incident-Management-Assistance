@@ -75,6 +75,17 @@ public class AlertService {
                     .findFirstByRuleCodeAndGroupKeyAndStatusNotOrderByCreatedAtDesc(
                             rule.ruleCode(), rule.groupKey(), AlertStatus.RESOLVED);
 
+            // Its incident was already resolved/closed: the old case is finished,
+            // so close the old alert and treat this as a new occurrence.
+            if (open.isPresent() && incidentService != null
+                    && incidentService.hasFinishedIncident(open.get().getId())) {
+                Alert old = open.get();
+                old.setStatus(AlertStatus.RESOLVED);
+                old.setResolvedAt(OffsetDateTime.now());
+                alertRepository.save(old);
+                open = Optional.empty();
+            }
+
             if (open.isPresent()) {
                 Alert existing = open.get();
                 existing.setOccurrenceCount(existing.getOccurrenceCount() + 1);
@@ -87,6 +98,9 @@ public class AlertService {
                     existing.setExplanation(rule.explanation());
                 }
                 alertRepository.save(existing);
+                // Repeat of an older HIGH/CRITICAL alert that has no incident yet
+                // (e.g. raised before auto-incidents existed): open one now.
+                autoCreateIncident(existing);
                 return false;   // no new alert
             }
         }
@@ -153,11 +167,26 @@ public class AlertService {
                 || alert.getSeverity().ordinal() < AlertSeverity.HIGH.ordinal()) {
             return;
         }
-        try {
-            incidentService.createFromAlertAutomatically(alert);
-        } catch (RuntimeException e) {
-            // Never lose the alert because of an incident problem.
-            log.warn("Could not auto-create incident for alert {}: {}", alert.getId(), e.getMessage());
+        Runnable create = () -> {
+            try {
+                incidentService.createFromAlertAutomatically(alert);
+            } catch (RuntimeException e) {
+                // Never lose the alert because of an incident problem.
+                log.warn("Could not auto-create incident for alert {}: {}", alert.getId(), e.getMessage());
+            }
+        };
+        // Create the incident only after the alert is committed, so the two
+        // database transactions never wait on each other.
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            create.run();
+                        }
+                    });
+        } else {
+            create.run();
         }
     }
 
@@ -191,6 +220,12 @@ public class AlertService {
             java.util.List<jakarta.persistence.criteria.Predicate> where = new java.util.ArrayList<>();
             if (status != null) where.add(cb.equal(root.get("status"), status));
             if (severity != null) where.add(cb.equal(root.get("severity"), severity));
+            if (query != null && !Long.class.equals(query.getResultType())) {
+                query.orderBy(
+                        cb.desc(cb.coalesce(root.<java.time.OffsetDateTime>get("lastSeenAt"),
+                                root.<java.time.OffsetDateTime>get("createdAt"))),
+                        cb.desc(root.get("id")));
+            }
             return cb.and(where.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
         return alertRepository.findAll(spec, pageable);

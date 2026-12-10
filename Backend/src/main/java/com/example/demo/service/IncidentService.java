@@ -448,11 +448,36 @@ public class IncidentService {
 
         Incident saved = incidentRepository.save(incident);
 
+        resolveSourceAlert(saved);
+
         recordActivity(saved, "RESOLVED", "Incident resolved"
                 + (resolutionNotes == null || resolutionNotes.isBlank()
                         ? "." : ". Notes: " + resolutionNotes.trim()));
 
         return saved;
+    }
+
+    // True when the alert's incident exists and is RESOLVED or CLOSED
+    @Transactional(readOnly = true)
+    public boolean hasFinishedIncident(Long alertId) {
+        return alertId != null && incidentRepository.findByAlertId(alertId)
+                .map(i -> "RESOLVED".equals(i.getStatus()) || "CLOSED".equals(i.getStatus()))
+                .orElse(false);
+    }
+
+    // Resolving an incident also resolves the alert it came from, so a new
+    // occurrence of the same threat raises a fresh alert and incident.
+    private void resolveSourceAlert(Incident incident) {
+        if (incident.getAlertId() == null) {
+            return;
+        }
+        alertRepository.findById(incident.getAlertId()).ifPresent(alert -> {
+            if (alert.getStatus() != com.example.demo.entity.AlertStatus.RESOLVED) {
+                alert.setStatus(com.example.demo.entity.AlertStatus.RESOLVED);
+                alert.setResolvedAt(OffsetDateTime.now());
+                alertRepository.save(alert);
+            }
+        });
     }
 
     // ==========================================
