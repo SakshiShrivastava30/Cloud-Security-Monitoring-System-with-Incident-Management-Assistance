@@ -197,7 +197,7 @@ function QuickActions({ onCreateIncident, onOpenModule }) {
       icon: "⬡",
       label: "Run Scan",
       action: () => onOpenModule("Vulnerability Scanner"),
-      enabled: false,
+      enabled: Boolean(onOpenModule),
     },
     {
       icon: "▶",
@@ -209,7 +209,7 @@ function QuickActions({ onCreateIncident, onOpenModule }) {
       icon: "▤",
       label: "Generate Report",
       action: () => onOpenModule("Report Generator"),
-      enabled: false,
+      enabled: Boolean(onOpenModule),
     },
     {
       icon: "⬡",
@@ -317,17 +317,20 @@ function IncidentAssistance({
     {
       icon: "💡",
       title: "Suggested Actions",
-      description: "AI-powered recommendations",
+      description: "Team recommendation & next steps",
+      module: "Incident Management",
     },
     {
       icon: "⌕",
-      title: "Auto Investigation",
-      description: "Correlates logs, alerts & assets",
+      title: "Alert Investigation",
+      description: "Review grouped alerts & affected assets",
+      module: "Alert Engine",
     },
     {
       icon: "▣",
       title: "Playbook Guidance",
       description: "Step-by-step remediation steps",
+      module: "Playbook Automation",
     },
   ];
 
@@ -336,7 +339,7 @@ function IncidentAssistance({
     <Panel
       title="Incident Management Assistance"
       action="View"
-      onAction={() => onOpenModule("Incident Assistance")}
+      onAction={() => onOpenModule("Incident Management")}
     >
       <div className="cm-assist-cards">
         {assistanceCards.map((card) => (
@@ -344,7 +347,7 @@ function IncidentAssistance({
             key={card.title}
             type="button"
             className="cm-assist-card"
-            onClick={() => onOpenModule("Incident Assistance")}
+            onClick={() => onOpenModule(card.module)}
           >
             <span>{card.icon}</span>
             <div>

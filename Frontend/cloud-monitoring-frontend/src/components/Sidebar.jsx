@@ -4,7 +4,7 @@ import { securityApi } from "../services/securityApi";
 
 const modules = [
   ["♟", "User & Team Management", "blue"],
-  ["◎", "Threat Intelligence", "blue"],
+  ["◎", "Threat Intelligence", "blue", true],
   ["⚠", "Incident Management", "red"],
   ["⚡", "Alert Engine", "cyan"],
   ["◈", "Honeypot Monitoring", "red"],
@@ -16,11 +16,11 @@ const modules = [
   ["⬡", "Compliance Manager", "cyan"],
   ["▦", "Audit Trail", "purple"],
   ["▤", "Report Generator", "purple"],
-  ["▧", "Notification Service", "cyan"],
-  ["▤", "Risk Scoring Engine", "orange"],
-  ["⬡", "Knowledge Base", "red"],
-  ["⚙", "Settings & Configuration", "purple"],
-  ["◈", "Incident Assistance", "cyan"],
+  ["▧", "Notification Service", "cyan", true],
+  ["▤", "Risk Scoring Engine", "orange", true],
+  ["⬡", "Knowledge Base", "red", true],
+  ["⚙", "Settings & Configuration", "purple", true],
+  ["◈", "Incident Assistance", "cyan", true],
 ];
 
 function Sidebar({
@@ -96,13 +96,14 @@ function Sidebar({
           </span>
         </button>
 
-        {visibleModules.map(([icon, name, color]) => (
+        {visibleModules.map(([icon, name, color, soon]) => (
           <button
             type="button"
             key={name}
             className={`cm-nav ${
               activeModule === name ? "active" : ""
-            }`}
+            }${soon ? " cm-nav-soon" : ""}`}
+            title={soon ? "Coming soon" : name}
             onClick={() => openModule(name)}
           >
             <span
@@ -126,6 +127,10 @@ function Sidebar({
             <span className="cm-nav-name">
               {name}
             </span>
+
+            {soon && (
+              <span className="cm-soon-tag">Soon</span>
+            )}
 
             {name === "Incident Management" &&
               incidentCount > 0 && (

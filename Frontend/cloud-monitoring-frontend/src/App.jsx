@@ -109,13 +109,8 @@ function App() {
     handleOpenModule("Incident Management");
   };
 
-  const handleGetAssistance = (incident) => {
-    console.log(
-      "Selected incident for assistance:",
-      incident
-    );
-
-    handleOpenModule("Incident Assistance");
+  const handleGetAssistance = () => {
+    handleOpenModule("Incident Management");
   };
 
   if (!token) {
@@ -272,9 +267,10 @@ function App() {
             <section className="cm-module-page">
               <h1>{activeModule}</h1>
 
+              <span className="cm-soon-tag">Coming soon</span>
               <p>
-                This module is not connected yet.
-                Its functionality is still pending.
+                This module is planned for a later release
+                and is not available yet.
               </p>
             </section>
           )}

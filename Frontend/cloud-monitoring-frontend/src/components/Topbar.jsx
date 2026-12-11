@@ -153,12 +153,6 @@ export default function Topbar({
 
       {/* TOP ACTIONS */}
       <div className="cm-top-actions">
-        <select className="cm-select" aria-label="Environment">
-          <option>☁ Production</option>
-          <option>Staging</option>
-          <option>Development</option>
-        </select>
-
         <button
           type="button"
           className="cm-icon-btn"
