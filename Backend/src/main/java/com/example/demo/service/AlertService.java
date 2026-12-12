@@ -54,6 +54,9 @@ public class AlertService {
 
             if (open.isPresent()) {
                 Alert existing = open.get();
+                if (existing.getAssetId() == null) {
+                    existing.setAssetId(event.getAssetId());
+                }
                 existing.setOccurrenceCount(existing.getOccurrenceCount() + 1);
                 existing.setLastSeenAt(event.getTimestamp());
                 existing.setLastMonitorEventId(event.getId());
@@ -79,6 +82,7 @@ public class AlertService {
         Alert alert = new Alert();
 
         alert.setMonitorEventId(event.getId());
+        alert.setAssetId(event.getAssetId());
         alert.setRuleCode(rule.ruleCode());
         alert.setDeduplicationKey(deduplicationKey);
         alert.setTitle(rule.title());

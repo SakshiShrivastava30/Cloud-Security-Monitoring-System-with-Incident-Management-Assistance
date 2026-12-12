@@ -65,7 +65,7 @@ public class AssetService {
         existingAsset.setDepartment(updatedAsset.getDepartment());
         existingAsset.setCriticality(updatedAsset.getCriticality());
         existingAsset.setPatchStatus(updatedAsset.getPatchStatus());
-        existingAsset.setRiskScore(updatedAsset.getRiskScore());
+        //existingAsset.setRiskScore(updatedAsset.getRiskScore());
         existingAsset.setIpAddress(updatedAsset.getIpAddress());
         existingAsset.setEnvironment(updatedAsset.getEnvironment());
         existingAsset.setVulnerabilities(

@@ -1,6 +1,7 @@
 package com.example.demo.repository;
 
 import java.util.Optional;
+import java.util.List;
 
 import com.example.demo.entity.Alert;
 import com.example.demo.entity.AlertStatus;
@@ -26,4 +27,5 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
             AlertStatus status,
             Pageable pageable
     );
+    List<Alert> findByAssetId(String assetId);
 }

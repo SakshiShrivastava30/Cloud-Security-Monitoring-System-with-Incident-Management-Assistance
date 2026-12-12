@@ -122,6 +122,7 @@ def to_payload(row):
         "collection_status": row[14],
         # Older rows (before the monitor stored it) have no collector: sent as null.
         "collector": row[15] if len(row) > 15 else None,
+        "agentId": asset_discovery.get_agent_id() if asset_discovery is not None else None,
     }
 
 

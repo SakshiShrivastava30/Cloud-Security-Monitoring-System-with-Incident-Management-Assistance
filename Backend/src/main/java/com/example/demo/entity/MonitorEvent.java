@@ -60,4 +60,9 @@ public class MonitorEvent {
     private String collectionStatus;
 
     private String collector;
+    @Column(name = "agent_id", length = 100)
+    private String agentId;
+
+    @Column(name = "asset_id", length = 50)
+    private String assetId;
 }

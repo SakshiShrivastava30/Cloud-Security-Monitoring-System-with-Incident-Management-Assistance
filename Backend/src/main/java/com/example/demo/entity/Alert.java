@@ -20,6 +20,9 @@ public class Alert {
 
     private Long monitorEventId;
 
+    @Column(name = "asset_id", length = 50)
+    private String assetId;
+
     @Column(nullable = false)
     private String ruleCode;
 
@@ -254,5 +257,12 @@ public class Alert {
 
     public void setResolvedAt(OffsetDateTime resolvedAt) {
         this.resolvedAt = resolvedAt;
+    }
+    public String getAssetId() {
+        return assetId;
+    }
+
+    public void setAssetId(String assetId) {
+        this.assetId = assetId;
     }
 }

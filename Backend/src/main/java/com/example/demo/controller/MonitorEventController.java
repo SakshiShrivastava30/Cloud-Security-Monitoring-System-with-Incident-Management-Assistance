@@ -1,5 +1,7 @@
 
 package com.example.demo.controller;
+import com.example.demo.repository.AssetRepository;
+
 
 import com.example.demo.entity.MonitorEvent;
 import com.example.demo.event.MonitorEventsSavedEvent;
@@ -40,17 +42,20 @@ public class MonitorEventController {
     private final AlertService alertService;
     private final MonitorEventStreamService streamService;
     private final ApplicationEventPublisher eventPublisher;
+    private final AssetRepository assetRepository;
 
-    @Value("${monitor.agent.api-key:}")
+    @Value("${MONITOR_AGENT_API_KEY:}")
     private String configuredApiKey;
 
     public MonitorEventController(
             MonitorEventRepository eventRepository,
+            AssetRepository assetRepository,
             AlertService alertService,
             MonitorEventStreamService streamService,
             ApplicationEventPublisher eventPublisher) {
 
         this.eventRepository = eventRepository;
+        this.assetRepository = assetRepository;
         this.alertService = alertService;
         this.streamService = streamService;
         this.eventPublisher = eventPublisher;
@@ -160,6 +165,17 @@ public class MonitorEventController {
                 );
 
                 event.setCollector(request.collector());
+                String agentId = request.agentId();
+
+                if (agentId != null && !agentId.isBlank()) {
+
+                    agentId = agentId.trim();
+
+                    event.setAgentId(agentId);
+
+                    assetRepository.findByAgentId(agentId)
+                            .ifPresent(asset -> event.setAssetId(asset.getId()));
+                }
 
                 eventsToSave.add(event);
             }
@@ -371,6 +387,11 @@ public class MonitorEventController {
             String collectionStatus,
 
             @JsonProperty("collector")
-            String collector
+            String collector,
+
+
+            @JsonProperty("agentId")
+            String agentId
+
     ) {}
 }

@@ -27,6 +27,7 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
 
     // Find incident linked to an alert
     Optional<Incident> findByAlertId(Long alertId);
+    List<Incident> findByAlertIdIn(List<Long> alertIds);
 
     // Check whether an alert already has an incident
     boolean existsByAlertId(Long alertId);
