@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./AuthPage.css";
 
 const API_URL = "http://localhost:8080/api/auth";
@@ -41,6 +41,25 @@ export default function AuthPage({ onAuthenticated }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("error");
+
+  // An Admin can turn off self sign-up in Settings & Configuration.
+  const [registrationAllowed, setRegistrationAllowed] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_URL}/registration-status`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data && data.allowed === false) {
+          setRegistrationAllowed(false);
+          setMode("login");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const isRegister = mode === "register";
   const checks = passwordRules.map((rule) => ({
@@ -286,13 +305,15 @@ export default function AuthPage({ onAuthenticated }) {
               Sign in
             </button>
 
-            <button
-              type="button"
-              className={isRegister ? "active" : ""}
-              onClick={() => switchMode("register")}
-            >
-              Create account
-            </button>
+            {registrationAllowed && (
+              <button
+                type="button"
+                className={isRegister ? "active" : ""}
+                onClick={() => switchMode("register")}
+              >
+                Create account
+              </button>
+            )}
           </div>
 
           {!isRegister && (

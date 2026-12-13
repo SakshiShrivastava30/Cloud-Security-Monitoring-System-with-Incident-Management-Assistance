@@ -37,10 +37,19 @@ public class AuthController {
 
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (IllegalStateException e) {
+            // Self-registration switched off in Settings & Configuration
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Registration failed: " + e.getMessage());
         }
+    }
+
+    // Lets the sign-in page hide "Create account" when an Admin turned it off.
+    @GetMapping("/registration-status")
+    public java.util.Map<String, Boolean> registrationStatus() {
+        return java.util.Map.of("allowed", authService.selfRegistrationAllowed());
     }
 
     // LOGIN

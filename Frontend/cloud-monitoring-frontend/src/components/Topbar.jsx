@@ -1,36 +1,23 @@
 
 import { useEffect, useRef, useState } from "react";
-import { useDashboardSummary } from "../hooks/useDashboardSummary";
+import NotificationBell from "./NotificationBell";
 
 const searchableModules = [
-  {
-    name: "Dashboard / Overview",
-    keywords: ["dashboard", "overview", "home"],
-  },
-  {
-    name: "Asset Inventory",
-    keywords: ["asset", "inventory", "cloud resources"],
-  },
-  {
-    name: "Alert Engine",
-    keywords: ["alert", "alerts", "rules", "detection"],
-  },
-  {
-    name: "Incident Management",
-    keywords: ["incident", "response", "investigation"],
-  },
-  {
-    name: "Honeypot Monitoring",
-    keywords: ["honeypot", "trap", "attacker"],
-  },
-  {
-    name: "User & Team Management",
-    keywords: ["user", "team", "admin", "management"],
-  },
-  {
-    name: "System Activity Monitoring",
-    keywords: ["system", "activity", "monitoring", "events"],
-  },
+  { name: "Dashboard / Overview", keywords: ["dashboard", "overview", "home"] },
+  { name: "Asset Inventory", keywords: ["asset", "inventory", "devices", "cloud resources"] },
+  { name: "Alert Engine", keywords: ["alert", "alerts", "rules", "detection"] },
+  { name: "Incident Management", keywords: ["incident", "response", "investigation"] },
+  { name: "Honeypot Monitoring", keywords: ["honeypot", "trap", "attacker"] },
+  { name: "Vulnerability Scanner", keywords: ["vulnerability", "scan", "cve", "weakness"] },
+  { name: "System Activity Monitoring", keywords: ["system", "activity", "monitoring", "events"] },
+  { name: "Log Management (SIEM)", keywords: ["log", "logs", "siem"] },
+  { name: "Playbook Automation", keywords: ["playbook", "automation", "remediation"] },
+  { name: "Compliance Manager", keywords: ["compliance", "cis", "iso"] },
+  { name: "Audit Trail", keywords: ["audit", "trail", "history"] },
+  { name: "Report Generator", keywords: ["report", "export", "pdf"] },
+  { name: "Notification Service", keywords: ["notification", "notifications", "bell", "inbox"] },
+  { name: "Settings & Configuration", keywords: ["settings", "configuration", "profile", "password", "preferences"] },
+  { name: "User & Team Management", keywords: ["user", "team", "admin", "management"], adminOnly: true },
 ];
 
 export default function Topbar({
@@ -40,10 +27,6 @@ export default function Topbar({
   setSearch,
   onOpenModule,
 }) {
-  // Bell shows how many alerts are still NEW (not yet acknowledged).
-  const { summary } = useDashboardSummary(24);
-  const notifications = summary?.alerts?.new ?? 0;
-
   const [showResults, setShowResults] = useState(false);
   const searchRef = useRef(null);
 
@@ -51,6 +34,7 @@ export default function Topbar({
     const query = search.trim().toLowerCase();
 
     if (!query) return false;
+    if (module.adminOnly && role?.toLowerCase() !== "admin") return false;
 
     return (
       module.name.toLowerCase().includes(query) ||
@@ -90,9 +74,7 @@ export default function Topbar({
   }, []);
 
   const handleAdminClick = () => {
-    if (role?.toLowerCase() === "admin") {
-      openModule("User & Team Management");
-    }
+    openModule("Settings & Configuration");
   };
 
   return (
@@ -153,33 +135,14 @@ export default function Topbar({
 
       {/* TOP ACTIONS */}
       <div className="cm-top-actions">
-        <select className="cm-select" aria-label="Environment">
-          <option>☁ Production</option>
-          <option>Staging</option>
-          <option>Development</option>
-        </select>
-
-        <button
-          type="button"
-          className="cm-icon-btn"
-          onClick={() => onOpenModule?.("Alert Engine")}
-          aria-label={`${notifications} new alerts`}
-          title={`${notifications} new alert(s). Click to open the Alert Engine.`}
-        >
-          ♧
-
-          {notifications > 0 && (
-            <span className="cm-notice">
-              {notifications}
-            </span>
-          )}
-        </button>
+        <NotificationBell onOpenModule={onOpenModule} />
 
         {/* ADMIN PROFILE - CLICKABLE */}
         <div
           className="cm-user"
           onClick={handleAdminClick}
           style={{ cursor: "pointer" }}
+          title="Open your settings"
         >
           <div
             className="cm-avatar"

@@ -23,6 +23,9 @@ import HoneypotPage from "./pages/HoneypotPage";
 import AuditTrailPage from "./pages/AuditTrailPage";
 import ComplianceManagerPage from "./pages/ComplianceManagerPage";
 import ReportGeneratorPage from "./pages/ReportGeneratorPage";
+import NotificationsPage from "./pages/NotificationsPage";
+import SettingsPage from "./pages/SettingsPage";
+import { securityApi } from "./services/securityApi";
 
 import "./App.css";
 
@@ -87,6 +90,15 @@ function App() {
     sessionStorage.setItem("token", jwtToken);
     setToken(jwtToken);
     setActiveModule("Dashboard / Overview");
+
+    // Open the start page chosen in Settings & Configuration
+    securityApi
+      .getMySettings()
+      .then((me) => {
+        const landing = me?.preferences?.landingModule;
+        if (landing) setActiveModule(landing);
+      })
+      .catch(() => {});
   };
 
   const handleLogout = () => {
@@ -109,13 +121,8 @@ function App() {
     handleOpenModule("Incident Management");
   };
 
-  const handleGetAssistance = (incident) => {
-    console.log(
-      "Selected incident for assistance:",
-      incident
-    );
-
-    handleOpenModule("Incident Assistance");
+  const handleGetAssistance = () => {
+    handleOpenModule("Incident Management");
   };
 
   if (!token) {
@@ -142,6 +149,8 @@ function App() {
     "Audit Trail",
     "Compliance Manager",
     "Report Generator",
+    "Notification Service",
+    "Settings & Configuration",
   ];
 
   return (
@@ -253,6 +262,14 @@ function App() {
             <ReportGeneratorPage role={role} />
           )}
 
+          {activeModule === "Notification Service" && (
+            <NotificationsPage onOpenModule={handleOpenModule} />
+          )}
+
+          {activeModule === "Settings & Configuration" && (
+            <SettingsPage role={role} />
+          )}
+
           {/* ADMIN RESTRICTION */}
 
           {activeModule === "User & Team Management" &&
@@ -272,9 +289,10 @@ function App() {
             <section className="cm-module-page">
               <h1>{activeModule}</h1>
 
+              <span className="cm-soon-tag">Coming soon</span>
               <p>
-                This module is not connected yet.
-                Its functionality is still pending.
+                This module is planned for a later release
+                and is not available yet.
               </p>
             </section>
           )}

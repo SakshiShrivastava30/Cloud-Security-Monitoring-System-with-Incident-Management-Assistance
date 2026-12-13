@@ -17,15 +17,25 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final SettingsService settingsService;
+    private final NotificationService notificationService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService) {
+            JwtService jwtService,
+            SettingsService settingsService,
+            NotificationService notificationService) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.settingsService = settingsService;
+        this.notificationService = notificationService;
+    }
+
+    public boolean selfRegistrationAllowed() {
+        return settingsService.selfRegistrationAllowed();
     }
 
     private void validatePassword(String password) {
@@ -68,6 +78,11 @@ public class AuthService {
     @Transactional
     public User register(String name, String email, String password) {
 
+        if (!settingsService.selfRegistrationAllowed()) {
+            throw new IllegalStateException(
+                    "New accounts are disabled. Ask an Admin to create one for you.");
+        }
+
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Name is required");
         }
@@ -88,7 +103,44 @@ public class AuthService {
         user.setPassword(passwordEncoder.encode(password));
         user.setRole("VIEWER");
 
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+
+        notificationService.notifyRole("ADMIN", NotificationService.SYSTEM, "INFO",
+                "New user registered: " + saved.getName(),
+                saved.getEmail() + " signed up and has the Viewer role. Change the role in User & Team Management if needed.",
+                "User & Team Management", saved.getId());
+
+        return saved;
+    }
+
+    /** Signed-in user changes their own password; the current one must match. */
+    @Transactional
+    public void changePassword(String email, String currentPassword, String newPassword) {
+
+        User user = userRepository.findByEmail(normalizeEmail(email))
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        if (currentPassword == null || user.getPassword() == null
+                || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new IllegalArgumentException("Current password is incorrect");
+        }
+        if (passwordEncoder.matches(newPassword == null ? "" : newPassword, user.getPassword())) {
+            throw new IllegalArgumentException("New password must be different from the current one");
+        }
+
+        validatePassword(newPassword);
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+    }
+
+    /** Fresh sign-in token, e.g. after the user renamed themselves. */
+    @Transactional(readOnly = true)
+    public String tokenFor(User user) {
+        return jwtService.generateToken(
+                user.getEmail(),
+                user.getRole().trim().toUpperCase(Locale.ROOT),
+                user.getName());
     }
 
     @Transactional(readOnly = true)
