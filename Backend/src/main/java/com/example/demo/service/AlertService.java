@@ -29,25 +29,31 @@ public class AlertService {
     private final AlertRuleEngine alertRuleEngine;
     private final AssetRepository assetRepository;      // may be null in unit tests
     private final IncidentService incidentService;      // may be null in unit tests
+    private final SettingsService settingsService;      // may be null in unit tests
+    private final NotificationService notificationService; // may be null in unit tests
 
     @Autowired
     public AlertService(
             AlertRepository alertRepository,
             AlertRuleEngine alertRuleEngine,
             AssetRepository assetRepository,
-            IncidentService incidentService) {
+            IncidentService incidentService,
+            SettingsService settingsService,
+            NotificationService notificationService) {
 
         this.alertRepository = alertRepository;
         this.alertRuleEngine = alertRuleEngine;
         this.assetRepository = assetRepository;
         this.incidentService = incidentService;
+        this.settingsService = settingsService;
+        this.notificationService = notificationService;
     }
 
     // Used by unit tests: rules and grouping only.
     public AlertService(
             AlertRepository alertRepository,
             AlertRuleEngine alertRuleEngine) {
-        this(alertRepository, alertRuleEngine, null, null);
+        this(alertRepository, alertRuleEngine, null, null, null, null);
     }
 
     // Generate alert from monitoring event
@@ -141,6 +147,15 @@ public class AlertService {
 
         Alert saved = alertRepository.save(alert);
 
+        if (notificationService != null) {
+            notificationService.notifyAll(NotificationService.ALERT, saved.getSeverity().name(),
+                    "New " + saved.getSeverity().name() + " alert: " + saved.getTitle(),
+                    saved.getAssetName() != null
+                            ? "On " + saved.getAssetName() + (saved.getSourceIp() != null ? " from " + saved.getSourceIp() : "")
+                            : saved.getDescription(),
+                    "Alert Engine", saved.getId());
+        }
+
         // HIGH and CRITICAL alerts open an incident automatically, with a
         // recommended team. Lower ones stay alerts until an analyst escalates.
         autoCreateIncident(saved);
@@ -163,8 +178,12 @@ public class AlertService {
     }
 
     private void autoCreateIncident(Alert alert) {
-        if (incidentService == null || alert.getSeverity() == null
-                || alert.getSeverity().ordinal() < AlertSeverity.HIGH.ordinal()) {
+        if (incidentService == null || alert.getSeverity() == null) {
+            return;
+        }
+        // Level chosen by an Admin in Settings & Configuration (default HIGH, or OFF).
+        String min = settingsService == null ? "HIGH" : settingsService.autoIncidentMinSeverity();
+        if (min == null || alert.getSeverity().ordinal() < AlertSeverity.valueOf(min).ordinal()) {
             return;
         }
         Runnable create = () -> {

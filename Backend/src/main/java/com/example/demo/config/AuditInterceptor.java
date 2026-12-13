@@ -29,7 +29,8 @@ public class AuditInterceptor implements HandlerInterceptor {
     private static final Set<String> SKIP_PREFIXES = Set.of(
             "/api/monitor/events/batch",
             "/api/monitor/assets/report",
-            "/api/honeypot");
+            "/api/honeypot",
+            "/api/notifications");
 
     private static final Map<String, String> RESOURCES = Map.ofEntries(
             Map.entry("alerts", "Alert"),
@@ -41,7 +42,8 @@ public class AuditInterceptor implements HandlerInterceptor {
             Map.entry("reports", "Report"),
             Map.entry("compliance", "Compliance"),
             Map.entry("audit", "Audit Log"),
-            Map.entry("auth", "Account"));
+            Map.entry("auth", "Account"),
+            Map.entry("settings", "Settings"));
 
     private final AuditService auditService;
 
@@ -125,6 +127,9 @@ public class AuditInterceptor implements HandlerInterceptor {
                 case "role" -> "ROLE_CHANGE";
                 case "toggle-status", "activate", "deactivate" -> "STATUS_CHANGE";
                 case "actions" -> "ADD_STEP";
+                case "password" -> "PASSWORD_CHANGE";
+                case "system" -> "SETTINGS_CHANGE";
+                case "preferences", "profile" -> "PREFERENCES_CHANGE";
                 default -> switch (method) {
                     case "POST" -> "CREATE";
                     case "DELETE" -> "DELETE";
@@ -158,6 +163,9 @@ public class AuditInterceptor implements HandlerInterceptor {
             case "ADD_STEP" -> "Added a step to " + target;
             case "MEMBER_ADDED" -> "Added a member to " + target;
             case "MEMBER_REMOVED" -> "Removed a member from " + target;
+            case "PASSWORD_CHANGE" -> "Changed own password";
+            case "SETTINGS_CHANGE" -> "Changed system settings";
+            case "PREFERENCES_CHANGE" -> "Updated personal settings";
             default -> "Updated " + target;
         };
         return e.getOutcome().equals("SUCCESS") ? text : text + " (failed, HTTP " + e.getStatusCode() + ")";

@@ -23,6 +23,9 @@ import HoneypotPage from "./pages/HoneypotPage";
 import AuditTrailPage from "./pages/AuditTrailPage";
 import ComplianceManagerPage from "./pages/ComplianceManagerPage";
 import ReportGeneratorPage from "./pages/ReportGeneratorPage";
+import NotificationsPage from "./pages/NotificationsPage";
+import SettingsPage from "./pages/SettingsPage";
+import { securityApi } from "./services/securityApi";
 
 import "./App.css";
 
@@ -87,6 +90,15 @@ function App() {
     sessionStorage.setItem("token", jwtToken);
     setToken(jwtToken);
     setActiveModule("Dashboard / Overview");
+
+    // Open the start page chosen in Settings & Configuration
+    securityApi
+      .getMySettings()
+      .then((me) => {
+        const landing = me?.preferences?.landingModule;
+        if (landing) setActiveModule(landing);
+      })
+      .catch(() => {});
   };
 
   const handleLogout = () => {
@@ -137,6 +149,8 @@ function App() {
     "Audit Trail",
     "Compliance Manager",
     "Report Generator",
+    "Notification Service",
+    "Settings & Configuration",
   ];
 
   return (
@@ -246,6 +260,14 @@ function App() {
 
           {activeModule === "Report Generator" && (
             <ReportGeneratorPage role={role} />
+          )}
+
+          {activeModule === "Notification Service" && (
+            <NotificationsPage onOpenModule={handleOpenModule} />
+          )}
+
+          {activeModule === "Settings & Configuration" && (
+            <SettingsPage role={role} />
           )}
 
           {/* ADMIN RESTRICTION */}

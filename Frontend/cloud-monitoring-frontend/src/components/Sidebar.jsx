@@ -1,10 +1,10 @@
 
 import { useEffect, useState } from "react";
 import { securityApi } from "../services/securityApi";
+import { NOTIFICATIONS_CHANGED } from "../services/notificationEvents";
 
 const modules = [
   ["♟", "User & Team Management", "blue"],
-  ["◎", "Threat Intelligence", "blue", true],
   ["⚠", "Incident Management", "red"],
   ["⚡", "Alert Engine", "cyan"],
   ["◈", "Honeypot Monitoring", "red"],
@@ -16,10 +16,10 @@ const modules = [
   ["⬡", "Compliance Manager", "cyan"],
   ["▦", "Audit Trail", "purple"],
   ["▤", "Report Generator", "purple"],
-  ["▧", "Notification Service", "cyan", true],
+  ["✉", "Notification Service", "cyan"],
   ["▤", "Risk Scoring Engine", "orange", true],
   ["⬡", "Knowledge Base", "red", true],
-  ["⚙", "Settings & Configuration", "purple", true],
+  ["⚙", "Settings & Configuration", "purple"],
   ["◈", "Incident Assistance", "cyan", true],
 ];
 
@@ -31,6 +31,7 @@ function Sidebar({
 }) {
   const [alertCount, setAlertCount] = useState(0);
   const [incidentCount, setIncidentCount] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -38,11 +39,15 @@ function Sidebar({
     async function loadCounts() {
       try {
         // Badges show OPEN items only (before: every alert ever, incl. resolved)
-        const summary = await securityApi.getDashboardSummary(24);
+        const [summary, unread] = await Promise.all([
+          securityApi.getDashboardSummary(24),
+          securityApi.getUnreadNotificationCount().catch(() => null),
+        ]);
 
         if (mounted) {
           setAlertCount(summary?.alerts?.open ?? 0);
           setIncidentCount(summary?.incidents?.open ?? 0);
+          setUnreadCount(unread?.total ?? 0);
         }
       } catch (error) {
         console.error(
@@ -55,10 +60,12 @@ function Sidebar({
     loadCounts();
 
     const interval = setInterval(loadCounts, 30000);
+    window.addEventListener(NOTIFICATIONS_CHANGED, loadCounts);
 
     return () => {
       mounted = false;
       clearInterval(interval);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, loadCounts);
     };
   }, []);
 
@@ -136,6 +143,13 @@ function Sidebar({
               incidentCount > 0 && (
                 <span className="cm-nav-count">
                   {incidentCount}
+                </span>
+              )}
+
+            {name === "Notification Service" &&
+              unreadCount > 0 && (
+                <span className="cm-nav-count">
+                  {unreadCount}
                 </span>
               )}
 

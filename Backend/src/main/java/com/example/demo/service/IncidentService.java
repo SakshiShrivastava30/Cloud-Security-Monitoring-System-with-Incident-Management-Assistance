@@ -36,13 +36,17 @@ public class IncidentService {
     private final TeamRepository teamRepository;
     private final IncidentActivityRepository activityRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public IncidentService(
             IncidentRepository incidentRepository,
             AlertRepository alertRepository,
             TeamRepository teamRepository,
             IncidentActivityRepository activityRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            NotificationService notificationService) {
+
+        this.notificationService = notificationService;
 
         this.incidentRepository = incidentRepository;
         this.alertRepository = alertRepository;
@@ -71,6 +75,8 @@ public class IncidentService {
         recordActivity(saved, "CREATED", "Incident created from alert #" + alertId
                 + teamNote(saved));
 
+        notifyCreated(saved);
+
         return saved;
     }
 
@@ -88,6 +94,8 @@ public class IncidentService {
 
         recordActivity(saved, "CREATED", "Incident automatically created from "
                 + alert.getSeverity() + " alert #" + alert.getId() + teamNote(saved));
+
+        notifyCreated(saved);
 
         return saved;
     }
@@ -244,6 +252,8 @@ public class IncidentService {
 
         recordActivity(saved, "CREATED", "Incident created manually.");
 
+        notifyCreated(saved);
+
         return saved;
     }
 
@@ -341,6 +351,12 @@ public class IncidentService {
 
         recordActivity(saved, "ANALYST_ASSIGNED", "Assigned to " + analyst.getName());
 
+        if (notificationService != null) {
+            notificationService.notifyUser(analyst.getId(), NotificationService.ASSIGNMENT,
+                    severityOf(saved), "You were assigned " + code(saved),
+                    saved.getTitle(), "Incident Management", saved.getId());
+        }
+
         return saved;
     }
 
@@ -371,6 +387,14 @@ public class IncidentService {
         Incident saved = incidentRepository.save(incident);
 
         recordActivity(saved, "TEAM_ASSIGNED", "Team set to " + team.getName());
+
+        if (notificationService != null) {
+            for (User member : team.getUsers()) {
+                notificationService.notifyUser(member.getId(), NotificationService.ASSIGNMENT,
+                        severityOf(saved), "Your team " + team.getName() + " was given " + code(saved),
+                        saved.getTitle(), "Incident Management", saved.getId());
+            }
+        }
 
         return saved;
     }
@@ -454,6 +478,12 @@ public class IncidentService {
                 + (resolutionNotes == null || resolutionNotes.isBlank()
                         ? "." : ". Notes: " + resolutionNotes.trim()));
 
+        if (notificationService != null) {
+            notificationService.notifyAll(NotificationService.INCIDENT, severityOf(saved),
+                    code(saved) + " resolved" + (actor != null ? " by " + actor.getName() : ""),
+                    saved.getTitle(), "Incident Management", saved.getId());
+        }
+
         return saved;
     }
 
@@ -536,6 +566,24 @@ public class IncidentService {
     // ==========================================
     // HELPER METHODS
     // ==========================================
+
+    private void notifyCreated(Incident incident) {
+        if (notificationService == null) return;
+        notificationService.notifyAll(NotificationService.INCIDENT, severityOf(incident),
+                "New " + severityOf(incident) + " incident " + code(incident),
+                incident.getTitle(), "Incident Management", incident.getId());
+    }
+
+    private static String severityOf(Incident incident) {
+        if (incident.getSeverity() != null && !incident.getSeverity().isBlank()) {
+            return incident.getSeverity().toUpperCase(Locale.ROOT);
+        }
+        return incident.getPriority() == null ? "MEDIUM" : incident.getPriority().toUpperCase(Locale.ROOT);
+    }
+
+    private static String code(Incident incident) {
+        return "INC-" + String.format("%03d", incident.getId());
+    }
 
     private String mapPriority(String severity) {
 

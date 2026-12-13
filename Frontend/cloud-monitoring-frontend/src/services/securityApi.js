@@ -49,6 +49,56 @@ function query(params) {
 }
 
 export const securityApi = {
+  // NOTIFICATION SERVICE (always the signed-in user's own notifications)
+  getNotifications: (page = 0, size = 20, filters = {}) =>
+    apiRequest(`/api/notifications${query({ page, size, ...filters })}`),
+
+  getUnreadNotificationCount: () => apiRequest("/api/notifications/unread-count"),
+
+  markNotificationRead: (id) =>
+    apiRequest(`/api/notifications/${id}/read`, { method: "POST" }),
+
+  markAllNotificationsRead: () =>
+    apiRequest("/api/notifications/read-all", { method: "POST" }),
+
+  deleteNotification: (id) =>
+    apiRequest(`/api/notifications/${id}`, { method: "DELETE" }),
+
+  clearReadNotifications: () =>
+    apiRequest("/api/notifications/read", { method: "DELETE" }),
+
+  sendTestNotification: () =>
+    apiRequest("/api/notifications/test", { method: "POST" }),
+
+  // SETTINGS & CONFIGURATION
+  getMySettings: () => apiRequest("/api/settings/me"),
+
+  updateMyPreferences: (prefs) =>
+    apiRequest("/api/settings/me/preferences", {
+      method: "PUT",
+      body: JSON.stringify(prefs),
+    }),
+
+  updateMyProfile: (name) =>
+    apiRequest("/api/settings/me/profile", {
+      method: "PUT",
+      body: JSON.stringify({ name }),
+    }),
+
+  changeMyPassword: (currentPassword, newPassword) =>
+    apiRequest("/api/settings/me/password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+
+  getSystemSettings: () => apiRequest("/api/settings/system"),
+
+  updateSystemSettings: (settings) =>
+    apiRequest("/api/settings/system", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    }),
+
   // AUDIT TRAIL
   getAuditLogs: (page = 0, size = 50, filters = {}) =>
     apiRequest(`/api/audit${query({ page, size, ...filters })}`),
