@@ -20,7 +20,6 @@ const modules = [
   ["◎", "Risk Scoring Engine", "orange"],
   ["▥", "Knowledge Base", "red"],
   ["⚙", "Settings & Configuration", "purple"],
-  ["◈", "Incident Assistance", "cyan", true],
 ];
 
 function Sidebar({
