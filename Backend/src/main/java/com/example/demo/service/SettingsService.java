@@ -32,7 +32,8 @@ public class SettingsService {
             "Dashboard / Overview", "Incident Management", "Alert Engine",
             "Honeypot Monitoring", "Vulnerability Scanner", "Asset Inventory",
             "System Activity Monitoring", "Log Management (SIEM)", "Playbook Automation",
-            "Compliance Manager", "Report Generator", "Notification Service");
+            "Compliance Manager", "Report Generator", "Notification Service",
+            "Risk Scoring Engine", "Knowledge Base");
 
     private static final Map<String, String> DEFAULTS = Map.of(
             AUTO_INCIDENT_MIN_SEVERITY, "HIGH",

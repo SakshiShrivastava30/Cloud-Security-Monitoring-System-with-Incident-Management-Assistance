@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { securityApi } from "../services/securityApi";
 import "./SecurityPages.css";
+import KnowledgeGuide from "../components/KnowledgeGuide";
 
 // Incident Management: our workflow (assign dropdown, playbooks) plus Sakshi's
 // additions: search + priority filter, team assignment with automatic team
@@ -32,8 +33,9 @@ const formatDate = (value) => {
 
 const incidentCode = (id) => `INC-${String(id).padStart(3, "0")}`;
 
-export default function IncidentsPage() {
+export default function IncidentsPage({ onOpenModule }) {
   const [incidents, setIncidents] = useState([]);
+  const [guideFor, setGuideFor] = useState(null);
   const [assignees, setAssignees] = useState([]);
   const [teams, setTeams] = useState([]);
 
@@ -376,6 +378,14 @@ export default function IncidentsPage() {
                     </div>
                   )}
 
+                  {incident.alertId && (
+                    <div className="action-group" style={{ marginTop: 10 }}>
+                      <button className="kb-guide-btn" onClick={() => setGuideFor(incident)}>
+                        Response guide
+                      </button>
+                    </div>
+                  )}
+
                   {!isFinal && (
                     <div className="incident-controls">
                       <label>Assign analyst</label>
@@ -487,6 +497,15 @@ export default function IncidentsPage() {
           </div>
         )}
       </div>
+
+      {guideFor && (
+        <KnowledgeGuide
+          alertId={guideFor.alertId}
+          title={guideFor.title}
+          onClose={() => setGuideFor(null)}
+          onOpenKnowledgeBase={onOpenModule ? () => onOpenModule("Knowledge Base") : undefined}
+        />
+      )}
     </div>
   );
 }

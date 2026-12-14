@@ -43,7 +43,9 @@ public class AuditInterceptor implements HandlerInterceptor {
             Map.entry("compliance", "Compliance"),
             Map.entry("audit", "Audit Log"),
             Map.entry("auth", "Account"),
-            Map.entry("settings", "Settings"));
+            Map.entry("settings", "Settings"),
+            Map.entry("knowledge-base", "Knowledge Base entry"),
+            Map.entry("risk-score", "Risk score"));
 
     private final AuditService auditService;
 
@@ -128,6 +130,7 @@ public class AuditInterceptor implements HandlerInterceptor {
                 case "toggle-status", "activate", "deactivate" -> "STATUS_CHANGE";
                 case "actions" -> "ADD_STEP";
                 case "password" -> "PASSWORD_CHANGE";
+                case "calculate", "recalculate" -> "RECALCULATE";
                 case "system" -> "SETTINGS_CHANGE";
                 case "preferences", "profile" -> "PREFERENCES_CHANGE";
                 default -> switch (method) {
@@ -164,6 +167,7 @@ public class AuditInterceptor implements HandlerInterceptor {
             case "MEMBER_ADDED" -> "Added a member to " + target;
             case "MEMBER_REMOVED" -> "Removed a member from " + target;
             case "PASSWORD_CHANGE" -> "Changed own password";
+            case "RECALCULATE" -> "Recalculated " + target;
             case "SETTINGS_CHANGE" -> "Changed system settings";
             case "PREFERENCES_CHANGE" -> "Updated personal settings";
             default -> "Updated " + target;

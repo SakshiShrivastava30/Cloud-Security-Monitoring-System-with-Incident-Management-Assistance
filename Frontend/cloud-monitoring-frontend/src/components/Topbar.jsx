@@ -15,6 +15,8 @@ const searchableModules = [
   { name: "Compliance Manager", keywords: ["compliance", "cis", "iso"] },
   { name: "Audit Trail", keywords: ["audit", "trail", "history"] },
   { name: "Report Generator", keywords: ["report", "export", "pdf"] },
+  { name: "Risk Scoring Engine", keywords: ["risk", "score", "scoring", "exposure"] },
+  { name: "Knowledge Base", keywords: ["knowledge", "kb", "mitre", "guide", "threat", "response"] },
   { name: "Notification Service", keywords: ["notification", "notifications", "bell", "inbox"] },
   { name: "Settings & Configuration", keywords: ["settings", "configuration", "profile", "password", "preferences"] },
   { name: "User & Team Management", keywords: ["user", "team", "admin", "management"], adminOnly: true },

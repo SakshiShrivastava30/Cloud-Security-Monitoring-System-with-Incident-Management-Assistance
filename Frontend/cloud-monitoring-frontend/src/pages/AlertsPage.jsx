@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { securityApi } from "../services/securityApi";
 import "./SecurityPages.css";
+import KnowledgeGuide from "../components/KnowledgeGuide";
 
 // Alert Management: our rule engine + grouping, with Sakshi's additions
 // (severity filter, status overview, affected asset, action progress).
@@ -13,7 +14,7 @@ const formatDate = (value) => {
 
 const upper = (value) => String(value || "").toUpperCase();
 
-export default function AlertsPage() {
+export default function AlertsPage({ onOpenModule }) {
   const [alerts, setAlerts] = useState([]);
   const [stats, setStats] = useState({});
   const [incidentByAlert, setIncidentByAlert] = useState({});
@@ -22,6 +23,7 @@ export default function AlertsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState(null);
+  const [guideFor, setGuideFor] = useState(null);
 
   const loadAlerts = useCallback(async () => {
     try {
@@ -218,6 +220,13 @@ export default function AlertsPage() {
                       </td>
                       <td>
                         <div className="action-group">
+                          <button
+                            className="kb-guide-btn"
+                            title="How to investigate and respond (Knowledge Base)"
+                            onClick={() => setGuideFor(alert)}
+                          >
+                            Guide
+                          </button>
                           {current === "NEW" && (
                             <button
                               disabled={Boolean(actionLoading)}
@@ -257,6 +266,15 @@ export default function AlertsPage() {
           </div>
         )}
       </div>
+
+      {guideFor && (
+        <KnowledgeGuide
+          alertId={guideFor.id}
+          title={guideFor.title}
+          onClose={() => setGuideFor(null)}
+          onOpenKnowledgeBase={onOpenModule ? () => onOpenModule("Knowledge Base") : undefined}
+        />
+      )}
     </div>
   );
 }

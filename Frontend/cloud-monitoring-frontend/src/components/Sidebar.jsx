@@ -17,8 +17,8 @@ const modules = [
   ["▦", "Audit Trail", "purple"],
   ["▤", "Report Generator", "purple"],
   ["✉", "Notification Service", "cyan"],
-  ["▤", "Risk Scoring Engine", "orange", true],
-  ["⬡", "Knowledge Base", "red", true],
+  ["◎", "Risk Scoring Engine", "orange"],
+  ["▥", "Knowledge Base", "red"],
   ["⚙", "Settings & Configuration", "purple"],
   ["◈", "Incident Assistance", "cyan", true],
 ];

@@ -46,6 +46,9 @@ public class AssetService {
         asset.setCreatedAt(LocalDateTime.now());
         asset.setLastSeen(LocalDateTime.now());
 
+        // Calculated by the Risk Scoring Engine, never typed in by hand.
+        asset.setRiskScore(0);
+
         return assetRepository.save(asset);
     }
 
@@ -65,7 +68,8 @@ public class AssetService {
         existingAsset.setDepartment(updatedAsset.getDepartment());
         existingAsset.setCriticality(updatedAsset.getCriticality());
         existingAsset.setPatchStatus(updatedAsset.getPatchStatus());
-        existingAsset.setRiskScore(updatedAsset.getRiskScore());
+        // Risk score is calculated by the Risk Scoring Engine, so an edit
+        // never overwrites it (change suggested in Bhuvan's branch).
         existingAsset.setIpAddress(updatedAsset.getIpAddress());
         existingAsset.setEnvironment(updatedAsset.getEnvironment());
         existingAsset.setVulnerabilities(
