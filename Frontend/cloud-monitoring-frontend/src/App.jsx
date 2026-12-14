@@ -25,6 +25,8 @@ import ComplianceManagerPage from "./pages/ComplianceManagerPage";
 import ReportGeneratorPage from "./pages/ReportGeneratorPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import SettingsPage from "./pages/SettingsPage";
+import RiskScoringPage from "./pages/RiskScoringPage";
+import KnowledgeBasePage from "./pages/KnowledgeBasePage";
 import { securityApi } from "./services/securityApi";
 
 import "./App.css";
@@ -151,6 +153,8 @@ function App() {
     "Report Generator",
     "Notification Service",
     "Settings & Configuration",
+    "Risk Scoring Engine",
+    "Knowledge Base",
   ];
 
   return (
@@ -203,13 +207,13 @@ function App() {
           {/* ALERT ENGINE */}
 
           {activeModule === "Alert Engine" && (
-            <AlertsPage />
+            <AlertsPage onOpenModule={handleOpenModule} />
           )}
 
           {/* INCIDENT MANAGEMENT */}
 
           {activeModule === "Incident Management" && (
-            <IncidentsPage />
+            <IncidentsPage onOpenModule={handleOpenModule} />
           )}
 
           {/* PLAYBOOK AUTOMATION */}
@@ -264,6 +268,14 @@ function App() {
 
           {activeModule === "Notification Service" && (
             <NotificationsPage onOpenModule={handleOpenModule} />
+          )}
+
+          {activeModule === "Risk Scoring Engine" && (
+            <RiskScoringPage role={role} onOpenModule={handleOpenModule} />
+          )}
+
+          {activeModule === "Knowledge Base" && (
+            <KnowledgeBasePage role={role} onOpenModule={handleOpenModule} />
           )}
 
           {activeModule === "Settings & Configuration" && (

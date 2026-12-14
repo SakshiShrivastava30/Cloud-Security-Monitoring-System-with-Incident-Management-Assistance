@@ -31,6 +31,7 @@ public class AlertService {
     private final IncidentService incidentService;      // may be null in unit tests
     private final SettingsService settingsService;      // may be null in unit tests
     private final NotificationService notificationService; // may be null in unit tests
+    private final RiskScoreService riskScoreService;       // may be null in unit tests
 
     @Autowired
     public AlertService(
@@ -39,7 +40,8 @@ public class AlertService {
             AssetRepository assetRepository,
             IncidentService incidentService,
             SettingsService settingsService,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            RiskScoreService riskScoreService) {
 
         this.alertRepository = alertRepository;
         this.alertRuleEngine = alertRuleEngine;
@@ -47,13 +49,14 @@ public class AlertService {
         this.incidentService = incidentService;
         this.settingsService = settingsService;
         this.notificationService = notificationService;
+        this.riskScoreService = riskScoreService;
     }
 
     // Used by unit tests: rules and grouping only.
     public AlertService(
             AlertRepository alertRepository,
             AlertRuleEngine alertRuleEngine) {
-        this(alertRepository, alertRuleEngine, null, null, null, null);
+        this(alertRepository, alertRuleEngine, null, null, null, null, null);
     }
 
     // Generate alert from monitoring event
@@ -104,6 +107,9 @@ public class AlertService {
                     existing.setExplanation(rule.explanation());
                 }
                 alertRepository.save(existing);
+                if (riskScoreService != null) {
+                    riskScoreService.recalculateAfterCommit(existing.getAssetId());
+                }
                 // Repeat of an older HIGH/CRITICAL alert that has no incident yet
                 // (e.g. raised before auto-incidents existed): open one now.
                 autoCreateIncident(existing);
@@ -146,6 +152,10 @@ public class AlertService {
         attachAsset(alert, event);
 
         Alert saved = alertRepository.save(alert);
+
+        if (riskScoreService != null) {
+            riskScoreService.recalculateAfterCommit(saved.getAssetId());
+        }
 
         if (notificationService != null) {
             notificationService.notifyAll(NotificationService.ALERT, saved.getSeverity().name(),

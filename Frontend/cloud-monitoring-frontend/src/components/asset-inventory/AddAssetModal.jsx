@@ -263,20 +263,12 @@ function AddAssetModal({
             )}
 
             <div className="asset-form-group">
-              <label htmlFor="riskScore">
-                Risk Score (0–100)
-              </label>
-
+              <label>Risk Score</label>
               <input
-                id="riskScore"
-                name="riskScore"
-                type="number"
-                min="0"
-                max="100"
-                value={formData.riskScore}
-                onChange={handleChange}
-                required
-                disabled={saving}
+                value={`${formData.riskScore ?? 0} / 100 (calculated automatically)`}
+                readOnly
+                disabled
+                title="Set by the Risk Scoring Engine from alerts, incidents, criticality, vulnerabilities and patch status"
               />
             </div>
 

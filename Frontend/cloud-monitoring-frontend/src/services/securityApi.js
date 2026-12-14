@@ -49,6 +49,32 @@ function query(params) {
 }
 
 export const securityApi = {
+  // RISK SCORING ENGINE
+  getRiskOverview: () => apiRequest("/api/risk-score"),
+
+  getAssetRisk: (assetId, days = 7) =>
+    apiRequest(`/api/risk-score/${encodeURIComponent(assetId)}${query({ days })}`),
+
+  recalculateRisk: () =>
+    apiRequest("/api/risk-score/recalculate", { method: "POST" }),
+
+  // KNOWLEDGE BASE
+  getKnowledgeBase: () => apiRequest("/api/knowledge-base"),
+
+  getKnowledgeForAlert: (alertId) => apiRequest(`/api/knowledge-base/alert/${alertId}`),
+
+  getKnowledgeForRule: (ruleCode) =>
+    apiRequest(`/api/knowledge-base/rule/${encodeURIComponent(ruleCode)}`),
+
+  createKnowledgeEntry: (entry) =>
+    apiRequest("/api/knowledge-base", { method: "POST", body: JSON.stringify(entry) }),
+
+  updateKnowledgeEntry: (id, entry) =>
+    apiRequest(`/api/knowledge-base/${id}`, { method: "PUT", body: JSON.stringify(entry) }),
+
+  deleteKnowledgeEntry: (id) =>
+    apiRequest(`/api/knowledge-base/${id}`, { method: "DELETE" }),
+
   // NOTIFICATION SERVICE (always the signed-in user's own notifications)
   getNotifications: (page = 0, size = 20, filters = {}) =>
     apiRequest(`/api/notifications${query({ page, size, ...filters })}`),

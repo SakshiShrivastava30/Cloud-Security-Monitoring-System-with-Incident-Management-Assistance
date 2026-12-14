@@ -1,5 +1,6 @@
 package com.example.demo.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.example.demo.entity.Alert;
@@ -33,4 +34,10 @@ public interface AlertRepository extends JpaRepository<Alert, Long>,
             AlertStatus status,
             Pageable pageable
     );
+
+    // Risk Scoring Engine: every alert raised on one asset
+    List<Alert> findByAssetId(String assetId);
+
+    // Knowledge Base: how many alerts of a rule are still open
+    long countByRuleCodeAndStatusNot(String ruleCode, AlertStatus status);
 }

@@ -28,6 +28,9 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
     // Find incident linked to an alert
     Optional<Incident> findByAlertId(Long alertId);
 
+    // Risk Scoring Engine: incidents opened from an asset's alerts
+    List<Incident> findByAlertIdIn(List<Long> alertIds);
+
     // Check whether an alert already has an incident
     boolean existsByAlertId(Long alertId);
 }
