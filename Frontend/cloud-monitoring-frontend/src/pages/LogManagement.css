@@ -358,3 +358,21 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+/* Dark theme for cards, panel, table and popup */
+.log-page .log-header p, .log-page .refresh-time, .log-page .log-count { color: var(--muted); }
+.log-page .log-card, .log-page .log-panel, .log-page .log-modal {
+  background: var(--panel); border: 1px solid var(--border); box-shadow: none;
+}
+.log-page .log-card h3 { color: var(--muted); }
+.log-page .log-card h2, .log-page .log-panel-header h2,
+.log-page .modal-header h2, .log-page .modal-content strong { color: #f1f5f9; }
+.log-page .log-toolbar input, .log-page .log-toolbar select {
+  background: #021423; border-color: var(--border); color: #e2e8f0;
+}
+.log-page .log-table th { background: #06233a; color: #cbd5e1; }
+.log-page .log-table td { color: #cbd5e1; border-bottom-color: var(--border); }
+.log-page .log-table tbody tr:hover { background: #062a44; }
+.log-page .modal-header { border-bottom-color: var(--border); }
+.log-page .modal-content p { color: #cbd5e1; }
+.log-page .refresh-btn { background: #10344d; color: #e2e8f0; }
+.log-page .refresh-btn:hover { background: #164766; }
