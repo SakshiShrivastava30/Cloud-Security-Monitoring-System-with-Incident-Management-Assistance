@@ -442,7 +442,8 @@ export default function PlaybooksPage({ role = "Viewer" }) {
                 {actions.map((a) => (
                   <li key={a.id}>
                     <strong>
-                      {a.executionOrder}. {a.actionType}
+                    STEP-
+                      {a.executionOrder} : {a.actionConfig}
                     </strong>
                     <small>{a.actionConfig}</small>
                   </li>
@@ -586,8 +587,9 @@ export default function PlaybooksPage({ role = "Viewer" }) {
                               executionSteps.map((step) => (
                                 <li key={step.id}>
                                   <Pill value={step.executionStatus} />{" "}
-                                  {step.action?.executionOrder}.{" "}
-                                  {step.action?.actionType}
+                                  STEP-
+                                  {step.action?.executionOrder}:{" "}
+                                  {step.action?.actionConfig}
                                   <small>{step.executionResult}</small>
                                 </li>
                               ))
