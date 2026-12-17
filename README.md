@@ -358,7 +358,7 @@ A Postman workspace is included in `postman/`.
 
 | Name |
 |---|
-| Sakshi Srivastava |
+| Sakshi Kumari|
 | Shivram Parkhi |
 | Bhuvan Chivarla |
 | Prachi Shahane |
