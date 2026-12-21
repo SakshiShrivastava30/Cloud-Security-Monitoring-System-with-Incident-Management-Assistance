@@ -360,7 +360,7 @@ A Postman workspace is included in `postman/`.
 |---|
 | Sakshi Kumari|
 | Shivram Parkhi |
-| Bhuvan Chivarla |
+| Bhuvan Mudhiraj |
 | Prachi Shahane |
 
 ---
