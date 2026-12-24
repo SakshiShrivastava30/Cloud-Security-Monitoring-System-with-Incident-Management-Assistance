@@ -74,6 +74,7 @@ public class SecurityConfig {
                     "/api/monitor/events/batch",
                     "/api/monitor/assets/report"
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/monitor/assets/pending-scan").permitAll()
 
                 // Monitoring Dashboard: JWT required
                 .requestMatchers(

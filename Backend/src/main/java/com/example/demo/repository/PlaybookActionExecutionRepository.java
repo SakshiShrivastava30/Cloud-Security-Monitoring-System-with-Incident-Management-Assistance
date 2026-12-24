@@ -11,4 +11,6 @@ public interface PlaybookActionExecutionRepository
         extends JpaRepository<PlaybookActionExecution, Long> {
 
     List<PlaybookActionExecution> findByExecutionId(Long executionId);
+
+    boolean existsByActionId(Long actionId);
 }

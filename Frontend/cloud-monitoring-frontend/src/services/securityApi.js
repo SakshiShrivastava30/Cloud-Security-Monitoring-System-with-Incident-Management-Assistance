@@ -212,6 +212,24 @@ export const securityApi = {
       body: JSON.stringify(action),
     }),
 
+  updatePlaybookAction: (playbookId, actionId, action) =>
+    apiRequest(`/api/playbooks/${playbookId}/actions/${actionId}`, {
+      method: "PUT",
+      body: JSON.stringify(action),
+    }),
+
+  deletePlaybookAction: (playbookId, actionId) =>
+    apiRequest(`/api/playbooks/${playbookId}/actions/${actionId}`, {
+      method: "DELETE",
+    }),
+
+  // Vulnerability Scanner "Start scan" and per-asset USB history
+  requestScan: () =>
+    apiRequest("/api/monitor/assets/scan-request", { method: "POST" }),
+
+  getAssetDevices: (assetId) =>
+    apiRequest(`/api/monitor/assets/${encodeURIComponent(assetId)}/devices`),
+
   executePlaybook: (playbookId, incidentId) =>
     apiRequest(
       `/api/playbooks/${playbookId}/execute${

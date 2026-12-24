@@ -6,7 +6,31 @@ import "./PlaybooksPage.css";
 const SEVERITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 
 const EMPTY_PLAYBOOK = { name: "", description: "", severity: "HIGH" };
-const EMPTY_ACTION = { actionConfig: "", executionOrder: "" };
+const EMPTY_ACTION = { actionType: "MANUAL", actionConfig: "", executionOrder: "" };
+
+// What each step type does when the playbook runs.
+const STEP_TYPES = [
+  { value: "MANUAL", label: "Checklist step", hint: "Done by the analyst; the run records it." },
+  { value: "NOTIFY_TEAM", label: "Notify team", hint: "Sends an in-app notification to Admins and Analysts." },
+  { value: "ASSIGN_ANALYST", label: "Assign incident", hint: "Assigns the incident to this person (needs an incident)." },
+  { value: "SET_STATUS", label: "Change incident status", hint: "Moves the incident to this status (needs an incident)." },
+  { value: "ADD_NOTE", label: "Add note to incident", hint: "Adds this note to the incident timeline (needs an incident)." },
+];
+const INCIDENT_STATUSES = ["IN_PROGRESS", "RESOLVED", "CLOSED", "OPEN"];
+
+// Older steps were saved as NOTIFICATION; they run as checklist steps.
+function stepType(type) {
+  const t = String(type || "").toUpperCase();
+  return STEP_TYPES.find((s) => s.value === t) || STEP_TYPES[0];
+}
+
+function stepText(action) {
+  const type = stepType(action?.actionType).value;
+  const config = action?.actionConfig || "";
+  if (type === "SET_STATUS") return `Set incident status to ${config.replace("_", " ")}`;
+  if (type === "ASSIGN_ANALYST") return `Assign incident to ${config}`;
+  return config;
+}
 
 function formatTime(value) {
   if (!value) return "—";
@@ -27,6 +51,81 @@ function Pill({ value }) {
   );
 }
 
+// Type picker plus the matching input (text, person or status).
+function StepFields({ step, onChange, assignees }) {
+  const type = stepType(step.actionType);
+  const set = (changes) => onChange({ ...step, ...changes });
+  return (
+    <>
+      <label>
+        Step type
+        <select
+          value={type.value}
+          onChange={(e) => set({ actionType: e.target.value, actionConfig: "" })}
+        >
+          {STEP_TYPES.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {type.value === "ASSIGN_ANALYST" ? (
+        <label className="wide">
+          Assign to
+          <select
+            value={step.actionConfig}
+            onChange={(e) => set({ actionConfig: e.target.value })}
+          >
+            <option value="">Choose a person</option>
+            {assignees
+              .filter((p) => p.email)
+              .map((p) => (
+                <option key={p.id} value={p.email}>
+                  {p.name} ({String(p.role || "").toLowerCase()})
+                </option>
+              ))}
+          </select>
+        </label>
+      ) : type.value === "SET_STATUS" ? (
+        <label className="wide">
+          New status
+          <select
+            value={step.actionConfig}
+            onChange={(e) => set({ actionConfig: e.target.value })}
+          >
+            <option value="">Choose a status</option>
+            {INCIDENT_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s.replace("_", " ")}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <label className="wide">
+          {type.value === "NOTIFY_TEAM"
+            ? "Notification message"
+            : type.value === "ADD_NOTE"
+            ? "Note"
+            : "What the analyst should do"}
+          <textarea
+            rows={2}
+            value={step.actionConfig}
+            placeholder={
+              type.value === "NOTIFY_TEAM"
+                ? "e.g. Malware found on an endpoint, start the investigation"
+                : "e.g. Isolate the affected machine from the network"
+            }
+            onChange={(e) => set({ actionConfig: e.target.value })}
+          />
+        </label>
+      )}
+      <p className="playbook-note wide">{type.hint}</p>
+    </>
+  );
+}
+
 export default function PlaybooksPage({ role = "Viewer" }) {
   const canEdit = role === "Admin" || role === "Analyst";
 
@@ -44,12 +143,28 @@ export default function PlaybooksPage({ role = "Viewer" }) {
   const [actions, setActions] = useState([]);
   const [executions, setExecutions] = useState([]);
   const [actionForm, setActionForm] = useState(EMPTY_ACTION);
+  const [editingStep, setEditingStep] = useState(null);
+  const [assignees, setAssignees] = useState([]);
   const [incidentId, setIncidentId] = useState("");
   const [openExecution, setOpenExecution] = useState(null);
   const [executionSteps, setExecutionSteps] = useState([]);
   const [reloadKey, setReloadKey] = useState(0);
 
   const selected = playbooks.find((p) => p.id === selectedId) || null;
+
+  // Admins/Analysts for "Assign incident" steps
+  useEffect(() => {
+    let cancelled = false;
+    securityApi
+      .getAssignees()
+      .then((people) => {
+        if (!cancelled) setAssignees(Array.isArray(people) ? people : []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // A playbook can only run on incidents of the same severity
   // (incidents without a severity are matched on priority).
@@ -148,6 +263,7 @@ export default function PlaybooksPage({ role = "Viewer" }) {
     setOpenExecution(null);
     setExecutionSteps([]);
     setActionForm(EMPTY_ACTION);
+    setEditingStep(null);
     setIncidentId("");
     if (id === selectedId) {
       setSelectedId(null);
@@ -194,12 +310,24 @@ export default function PlaybooksPage({ role = "Viewer" }) {
     }, `"${playbook.name}" was deleted.`);
   }
 
+  function checkStep(step) {
+    if (!String(step.actionConfig || "").trim()) {
+      const type = stepType(step.actionType).value;
+      setError(
+        type === "ASSIGN_ANALYST"
+          ? "Choose who the incident should be assigned to."
+          : type === "SET_STATUS"
+          ? "Choose the new incident status."
+          : "Write what this step should say."
+      );
+      return false;
+    }
+    return true;
+  }
+
   async function handleAddAction(event) {
     event.preventDefault();
-    if (!actionForm.actionConfig.trim()) {
-      setError("Write the notification message for this step.");
-      return;
-    }
+    if (!checkStep(actionForm)) return;
     const order =
       Number(actionForm.executionOrder) ||
       actions.reduce((max, a) => Math.max(max, a.executionOrder ?? 0), 0) + 1;
@@ -207,13 +335,34 @@ export default function PlaybooksPage({ role = "Viewer" }) {
     const added = await run(
       () =>
         securityApi.addPlaybookAction(selected.id, {
-          actionType: "NOTIFICATION",
+          actionType: actionForm.actionType,
           actionConfig: actionForm.actionConfig.trim(),
           executionOrder: order,
         }),
       "Step added."
     );
     if (added) setActionForm(EMPTY_ACTION);
+  }
+
+  async function saveStep(event) {
+    event.preventDefault();
+    if (!editingStep || !checkStep(editingStep)) return;
+    const saved = await run(
+      () =>
+        securityApi.updatePlaybookAction(selected.id, editingStep.id, {
+          actionType: editingStep.actionType,
+          actionConfig: editingStep.actionConfig.trim(),
+        }),
+      "Step updated."
+    );
+    if (saved) setEditingStep(null);
+  }
+
+  function removeStep(step) {
+    run(
+      () => securityApi.deletePlaybookAction(selected.id, step.id),
+      `Step ${step.executionOrder} removed.`
+    );
   }
 
   async function handleExecute() {
@@ -439,34 +588,81 @@ export default function PlaybooksPage({ role = "Viewer" }) {
               </p>
             ) : (
               <ol className="playbook-steps">
-                {actions.map((a) => (
-                  <li key={a.id}>
-                    <strong>
-                    STEP-
-                      {a.executionOrder} : {a.actionConfig}
-                    </strong>
-                    <small>{a.actionConfig}</small>
-                  </li>
-                ))}
+                {[...actions]
+                  .sort((x, y) => (x.executionOrder ?? 0) - (y.executionOrder ?? 0))
+                  .map((a) =>
+                    editingStep?.id === a.id ? (
+                      <li key={a.id}>
+                        <form className="playbook-step-edit" onSubmit={saveStep}>
+                          <strong>Step {a.executionOrder}</strong>
+                          <StepFields
+                            step={editingStep}
+                            onChange={setEditingStep}
+                            assignees={assignees}
+                          />
+                          <div className="playbook-step-buttons">
+                            <button type="submit" className="refresh-btn" disabled={busy}>
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              className="refresh-btn"
+                              onClick={() => setEditingStep(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      </li>
+                    ) : (
+                      <li key={a.id}>
+                        <div className="playbook-step-row">
+                          <div>
+                            <span className="playbook-step-type">
+                              {stepType(a.actionType).label}
+                            </span>
+                            <strong>
+                              Step {a.executionOrder}: {stepText(a)}
+                            </strong>
+                          </div>
+                          {canEdit && (
+                            <div className="playbook-step-buttons">
+                              <button
+                                type="button"
+                                className="link-btn"
+                                onClick={() =>
+                                  setEditingStep({
+                                    id: a.id,
+                                    actionType: stepType(a.actionType).value,
+                                    actionConfig: a.actionConfig || "",
+                                  })
+                                }
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="link-btn danger"
+                                onClick={() => removeStep(a)}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  )}
               </ol>
             )}
 
             {canEdit && (
               <form className="playbook-form" onSubmit={handleAddAction}>
-                <label className="wide">
-                  Notification message
-                  <textarea
-                    rows={2}
-                    value={actionForm.actionConfig}
-                    placeholder="e.g. Notify the SOC team: isolate the affected machine"
-                    onChange={(e) =>
-                      setActionForm({
-                        ...actionForm,
-                        actionConfig: e.target.value,
-                      })
-                    }
-                  />
-                </label>
+                <StepFields
+                  step={actionForm}
+                  onChange={setActionForm}
+                  assignees={assignees}
+                />
                 <label>
                   Order (optional)
                   <input
@@ -490,8 +686,10 @@ export default function PlaybooksPage({ role = "Viewer" }) {
               </form>
             )}
             <p className="playbook-note">
-              Notification steps are simulated for now: the run records the
-              message instead of sending it.
+              Notify, assign, status and note steps act for real when the
+              playbook runs. Assign, status and note steps need the run to be
+              linked to an incident; without one they are skipped. Checklist
+              steps are done by the analyst and recorded in the run.
             </p>
           </div>
 
@@ -587,9 +785,8 @@ export default function PlaybooksPage({ role = "Viewer" }) {
                               executionSteps.map((step) => (
                                 <li key={step.id}>
                                   <Pill value={step.executionStatus} />{" "}
-                                  STEP-
-                                  {step.action?.executionOrder}:{" "}
-                                  {step.action?.actionConfig}
+                                  Step {step.action?.executionOrder}:{" "}
+                                  {stepType(step.action?.actionType).label}
                                   <small>{step.executionResult}</small>
                                 </li>
                               ))

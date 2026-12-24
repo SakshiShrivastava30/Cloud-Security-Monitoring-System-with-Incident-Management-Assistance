@@ -19,6 +19,8 @@ Environment variables:
     MONITOR_AGENT_API_KEY   required; must match the backend's monitor.agent.api-key
     MONITOR_API_URL         optional; default http://localhost:8080/api/monitor/events/batch
     SYNC_INTERVAL_SECONDS   optional; default 5 (used with --watch)
+    SCAN_CHECK_SECONDS             optional; default 15. How often to check whether
+                                   "Start scan" was pressed in the dashboard.
     ASSET_REPORT_INTERVAL_SECONDS  optional; default 600. In --watch mode this
                             computer is also reported to Asset Inventory at start-up
                             and then on this interval (0 turns it off).
@@ -249,10 +251,19 @@ def run_once(api_key):
 def _asset_reporter(api_key, every):
     """Background thread: report this computer to Asset Inventory now and then
     every `every` seconds. Runs separately so slow checks never delay events."""
+    check = int(os.environ.get("SCAN_CHECK_SECONDS", "15") or 15)
     while True:
         ok, message = asset_discovery.report_asset(api_key)
         log(message)
-        time.sleep(every if ok else min(every, 60))
+        # Wait for the next report, but check every few seconds whether someone
+        # pressed "Start scan" in the dashboard; if so, report straight away.
+        waited, wait_for = 0, (every if ok else min(every, 60))
+        while waited < wait_for:
+            time.sleep(min(check, wait_for - waited))
+            waited += check
+            if asset_discovery.scan_requested(api_key):
+                log("Scan requested from the dashboard: sending a fresh asset report now.")
+                break
 
 
 def start_asset_reporter(api_key):

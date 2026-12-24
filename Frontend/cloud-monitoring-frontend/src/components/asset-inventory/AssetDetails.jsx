@@ -1,5 +1,6 @@
 
-import React from "react";
+import { useEffect, useState } from "react";
+import { securityApi } from "../../services/securityApi";
 
 function parseFindings(text) {
   try {
@@ -10,7 +11,45 @@ function parseFindings(text) {
   }
 }
 
+function parseDetails(text) {
+  try {
+    const parsed = JSON.parse(text || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+const DEVICE_EVENTS = {
+  usb_device_connected: "Connected",
+  usb_device_disconnected: "Removed",
+  removable_volume_detected: "Drive mounted",
+  removable_volume_removed: "Drive removed",
+  removable_volume_scan_completed: "Drive scanned",
+};
+
 function AssetDetails({ asset, onClose, onEdit }) {
+  const [deviceHistory, setDeviceHistory] = useState([]);
+  const agentId = asset?.agentId;
+  const assetId = asset?.id;
+
+  // USB / removable-drive activity reported by this asset's agent
+  useEffect(() => {
+    if (!agentId || !assetId) return undefined;
+    let cancelled = false;
+    securityApi
+      .getAssetDevices(assetId)
+      .then((rows) => {
+        if (!cancelled) setDeviceHistory(Array.isArray(rows) ? rows.slice(0, 15) : []);
+      })
+      .catch(() => {
+        if (!cancelled) setDeviceHistory([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [agentId, assetId]);
+
   if (!asset) return null;
 
   const details = [
@@ -75,6 +114,10 @@ function AssetDetails({ asset, onClose, onEdit }) {
   ];
 
   const findings = parseFindings(asset.vulnerabilityDetails);
+  const discoveryInfo = parseDetails(asset.discoveryDetails);
+  const usbNow = Array.isArray(discoveryInfo.usbDevices) ? discoveryInfo.usbDevices : [];
+  const openPorts = (Array.isArray(discoveryInfo.listeningPorts) ? discoveryInfo.listeningPorts : [])
+    .filter((p) => p.network);
 
   const getRiskLevel = (score) => {
     if (score >= 85) return "Critical";
@@ -197,8 +240,72 @@ function AssetDetails({ asset, onClose, onEdit }) {
 
             <p className="asset-findings-note">
               Basic configuration checks (antivirus, firewall, updates, UAC,
-              SMBv1, Guest, RDP, BitLocker, disk space), not a full CVE scan.
+              SMBv1, Guest, RDP, BitLocker, disk space) and risky open ports,
+              not a full CVE scan.
             </p>
+          </div>
+        )}
+
+        {isDiscovered && (
+          <div className="asset-details-section">
+            <h3>Open Network Ports ({openPorts.length})</h3>
+            {openPorts.length === 0 ? (
+              <p className="asset-findings-empty">
+                No ports open to the network in the last report.
+              </p>
+            ) : (
+              <div className="asset-chip-list">
+                {openPorts.map((p) => (
+                  <span className="asset-chip" key={p.port}>
+                    {p.port}
+                    {p.process ? ` · ${p.process}` : ""}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {isDiscovered && (
+          <div className="asset-details-section">
+            <h3>USB Devices Plugged In ({usbNow.length})</h3>
+            {usbNow.length === 0 ? (
+              <p className="asset-findings-empty">
+                No USB devices in the last report (Windows only).
+              </p>
+            ) : (
+              <ul className="asset-device-list">
+                {usbNow.map((d) => (
+                  <li key={`${d.name}-${d.class}`}>
+                    <strong>{d.name}</strong>
+                    <small>
+                      {[d.class, d.manufacturer].filter(Boolean).join(" · ")}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <h3 className="asset-subheading">Recent USB Activity</h3>
+            {deviceHistory.length === 0 ? (
+              <p className="asset-findings-empty">
+                No USB or removable-drive events recorded yet.
+              </p>
+            ) : (
+              <ul className="asset-device-list">
+                {deviceHistory.map((d, i) => (
+                  <li key={`${d.time}-${i}`}>
+                    <strong>
+                      {DEVICE_EVENTS[d.type] || d.type}: {d.name || d.drive || "Unknown device"}
+                    </strong>
+                    <small>
+                      {formatDate(d.time)}
+                      {d.deviceClass ? ` · ${d.deviceClass}` : ""}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -211,13 +318,15 @@ function AssetDetails({ asset, onClose, onEdit }) {
             Close
           </button>
 
-          <button
-            type="button"
-            className="asset-primary-btn"
-            onClick={() => onEdit?.(asset)}
-          >
-            ✎ Edit Asset
-          </button>
+          {onEdit && (
+            <button
+              type="button"
+              className="asset-primary-btn"
+              onClick={() => onEdit(asset)}
+            >
+              ✎ Edit Asset
+            </button>
+          )}
         </div>
       </section>
     </div>

@@ -8,6 +8,8 @@ import com.example.demo.repository.UserRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -106,6 +108,15 @@ public class ManagementController {
                     "Invalid team specialization. Use one of " + SPECIALIZATIONS);
         }
         return value;
+    }
+
+    /** Stops an Admin from locking themselves out (delete, deactivate or demote own account). */
+    private void rejectIfSelf(User user, String message) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && user.getEmail() != null
+                && user.getEmail().equalsIgnoreCase(auth.getName())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+        }
     }
 
     private String validateRole(String role) {
@@ -220,9 +231,14 @@ public class ManagementController {
                             HttpStatus.CONFLICT, "Email already exists.");
                 });
 
+        String newRole = validateRole(request.role());
+        if (!"ADMIN".equals(newRole)) {
+            rejectIfSelf(user, "You cannot remove the Admin role from your own account.");
+        }
+
         user.setName(request.name().trim());
         user.setEmail(email);
-        user.setRole(validateRole(request.role()));
+        user.setRole(newRole);
 
         return toUserResponse(userRepository.save(user));
     }
@@ -239,6 +255,9 @@ public class ManagementController {
         }
 
         User user = getUser(id);
+        if (!request.active()) {
+            rejectIfSelf(user, "You cannot deactivate your own account.");
+        }
         user.setActive(request.active());
 
         return toUserResponse(userRepository.save(user));
@@ -249,6 +268,7 @@ public class ManagementController {
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
 
         User user = getUser(id);
+        rejectIfSelf(user, "You cannot delete your own account.");
 
         for (Team team : user.getTeams()) {
             team.getUsers().remove(user);

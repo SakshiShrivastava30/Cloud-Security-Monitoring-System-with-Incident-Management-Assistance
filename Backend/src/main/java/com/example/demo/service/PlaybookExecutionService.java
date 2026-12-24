@@ -7,7 +7,10 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.demo.entity.Incident;
@@ -15,6 +18,8 @@ import com.example.demo.entity.Playbook;
 import com.example.demo.entity.PlaybookAction;
 import com.example.demo.entity.PlaybookExecution;
 import com.example.demo.entity.PlaybookActionExecution;
+import com.example.demo.entity.User;
+import com.example.demo.repository.UserRepository;
 
 import com.example.demo.repository.IncidentRepository;
 import com.example.demo.repository.PlaybookRepository;
@@ -33,19 +38,35 @@ public class PlaybookExecutionService {
     private final PlaybookActionRepository actionRepository;
     private final PlaybookExecutionRepository executionRepository;
     private final PlaybookActionExecutionRepository actionExecutionRepository;
+    private final IncidentService incidentService;
+    private final NotificationService notificationService;
+    private final TransactionTemplate stepTransaction;
+    private final UserRepository userRepository;
 
     public PlaybookExecutionService(
             PlaybookRepository playbookRepository,
             PlaybookActionRepository actionRepository,
             PlaybookExecutionRepository executionRepository,
             PlaybookActionExecutionRepository actionExecutionRepository,
-            IncidentRepository incidentRepository) {
+            IncidentRepository incidentRepository,
+            IncidentService incidentService,
+            NotificationService notificationService,
+            PlatformTransactionManager transactionManager,
+            UserRepository userRepository) {
 
         this.playbookRepository = playbookRepository;
         this.actionRepository = actionRepository;
         this.executionRepository = executionRepository;
         this.actionExecutionRepository = actionExecutionRepository;
         this.incidentRepository = incidentRepository;
+        this.incidentService = incidentService;
+        this.userRepository = userRepository;
+        this.notificationService = notificationService;
+        // Incident changes run in their own small transaction, so one failing
+        // step (e.g. "incident already closed") is recorded as FAILED instead
+        // of rolling back the whole run.
+        this.stepTransaction = new TransactionTemplate(transactionManager);
+        this.stepTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     // Execute a playbook. All-or-nothing (idea from Bhuvan's v6): if anything
@@ -132,34 +153,12 @@ public class PlaybookExecutionService {
             actionExecution.setStartedAt(LocalDateTime.now());
             actionExecution.setExecutionStatus("RUNNING");
 
-            try {
-
-                String actionResult;
-
-                // 9. Execute notification action
-                if ("NOTIFICATION".equalsIgnoreCase(action.getActionType())) {
-
-                    actionResult = "Notification simulated: "
-                            + action.getActionConfig();
-
-                    log.info(actionResult);
-
-                } else {
-
-                    throw new RuntimeException(
-                            "Unsupported action type: "
-                                    + action.getActionType());
-                }
-
-                actionExecution.setExecutionStatus("SUCCESS");
-                actionExecution.setExecutionResult(actionResult);
-
-            } catch (Exception e) {
-
+            String type = PlaybookActionService.effectiveType(action.getActionType());
+            StepResult outcome = runStep(type, action, playbook, execution.getIncident());
+            actionExecution.setExecutionStatus(outcome.status());
+            actionExecution.setExecutionResult(outcome.message());
+            if ("FAILED".equals(outcome.status())) {
                 failed = true;
-
-                actionExecution.setExecutionStatus("FAILED");
-                actionExecution.setExecutionResult(e.getMessage());
             }
 
             // 10. Record action completion time
@@ -169,8 +168,11 @@ public class PlaybookExecutionService {
             actionExecutionRepository.save(actionExecution);
 
             // 12. Add action result to overall execution result
-            result.append(action.getActionType())
-                    .append(": ")
+            result.append("Step ")
+                    .append(action.getExecutionOrder())
+                    .append(" (")
+                    .append(PlaybookActionService.effectiveType(action.getActionType()))
+                    .append("): ")
                     .append(actionExecution.getExecutionResult())
                     .append("\n");
         }
@@ -184,6 +186,82 @@ public class PlaybookExecutionService {
 
         // 14. Save and return final execution record
         return executionRepository.save(execution);
+    }
+
+    private record StepResult(String status, String message) {
+        static StepResult ok(String message) { return new StepResult("SUCCESS", message); }
+        static StepResult skipped(String message) { return new StepResult("SKIPPED", message); }
+        static StepResult failed(String message) { return new StepResult("FAILED", message); }
+    }
+
+    /** Carry out one step. Never throws: problems become a FAILED or SKIPPED step. */
+    private StepResult runStep(String type, PlaybookAction action, Playbook playbook, Incident incident) {
+        String text = action.getActionConfig() == null ? "" : action.getActionConfig().trim();
+        String where = incident != null ? " for " + incCode(incident.getId()) : "";
+        try {
+            switch (type) {
+                case PlaybookActionService.NOTIFY_TEAM -> {
+                    String title = "Playbook \"" + playbook.getName() + "\"" + where;
+                    String severity = playbook.getSeverity() == null ? "INFO" : playbook.getSeverity();
+                    Long ref = incident != null ? incident.getId() : null;
+                    String module = incident != null ? "Incident Management" : "Playbook Automation";
+                    notificationService.notifyRole("ADMIN", NotificationService.INCIDENT, severity, title, text, module, ref);
+                    notificationService.notifyRole("ANALYST", NotificationService.INCIDENT, severity, title, text, module, ref);
+                    if (incident != null) {
+                        incidentService.recordActivity(incident, "PLAYBOOK_STEP", "Team notified: " + text);
+                    }
+                    return StepResult.ok("Notification sent to Admins and Analysts: " + text);
+                }
+                case PlaybookActionService.ASSIGN_ANALYST, PlaybookActionService.SET_STATUS,
+                     PlaybookActionService.ADD_NOTE -> {
+                    if (incident == null) {
+                        return StepResult.skipped("Skipped: this step changes an incident. Run the playbook on an incident to use it.");
+                    }
+                    String message = stepTransaction.execute(status -> incidentStep(type, text, playbook, incident.getId()));
+                    return StepResult.ok(message);
+                }
+                default -> {
+                    if (incident != null) {
+                        incidentService.recordActivity(incident, "PLAYBOOK_STEP",
+                                "Checklist step " + action.getExecutionOrder() + ": " + text);
+                    }
+                    return StepResult.ok("Checklist step for the analyst: " + text);
+                }
+            }
+        } catch (RuntimeException e) {
+            String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            log.info("Playbook step {} failed: {}", action.getId(), reason);
+            return StepResult.failed(reason);
+        }
+    }
+
+    private static String incCode(Long id) {
+        return "INC-" + String.format("%03d", id);
+    }
+
+    private String incidentStep(String type, String text, Playbook playbook, Long incidentId) {
+        switch (type) {
+            case PlaybookActionService.ASSIGN_ANALYST -> {
+                User analyst = userRepository.findByEmail(text)
+                        .orElseThrow(() -> new IllegalArgumentException("No user with email " + text));
+                incidentService.assignIncident(incidentId, analyst.getId());
+                return "Incident " + incCode(incidentId) + " assigned to " + analyst.getName();
+            }
+            case PlaybookActionService.SET_STATUS -> {
+                if ("RESOLVED".equals(text)) {
+                    incidentService.resolveIncident(incidentId, "Resolved by playbook \"" + playbook.getName() + "\"");
+                } else {
+                    incidentService.updateStatus(incidentId, text);
+                }
+                return "Incident " + incCode(incidentId) + " status set to " + text.replace('_', ' ');
+            }
+            default -> {
+                Incident fresh = incidentService.getIncident(incidentId);
+                incidentService.recordActivity(fresh, "NOTE_ADDED",
+                        "Playbook \"" + playbook.getName() + "\": " + text);
+                return "Note added to incident " + incCode(incidentId);
+            }
+        }
     }
 
     // Get execution history for a playbook

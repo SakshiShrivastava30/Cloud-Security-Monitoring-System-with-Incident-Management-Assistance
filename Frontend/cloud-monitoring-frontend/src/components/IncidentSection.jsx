@@ -82,7 +82,7 @@ function InfrastructureStatus({ assets, onOpenModule }) {
                   {p.vulnerabilities} weakness
                   {p.vulnerabilities === 1 ? "" : "es"}
                 </div>
-                <div className="cm-provider-score">{health}%</div>
+                <div className="cm-provider-score">{health}% healthy</div>
                 <div className="cm-progress">
                   <span
                     style={{
@@ -185,13 +185,16 @@ function RiskyAssets({ assets, onOpenModule }) {
   );
 }
 
-function QuickActions({ onCreateIncident, onOpenModule }) {
-  const actions = [
+function QuickActions({ onCreateIncident, onOpenModule, role = "Viewer" }) {
+  const canEdit = role === "Admin" || role === "Analyst";
+  // Viewers only see actions they can actually complete.
+  const allActions = [
     {
       icon: "⚠",
       label: "Create Incident",
       action: onCreateIncident,
       enabled: Boolean(onCreateIncident),
+      show: canEdit,
     },
     {
       icon: "⬡",
@@ -204,6 +207,7 @@ function QuickActions({ onCreateIncident, onOpenModule }) {
       label: "Execute Playbook",
       action: () => onOpenModule("Playbook Automation"),
       enabled: Boolean(onOpenModule),
+      show: canEdit,
     },
     {
       icon: "▤",
@@ -216,14 +220,17 @@ function QuickActions({ onCreateIncident, onOpenModule }) {
       label: "Add Asset",
       action: () => onOpenModule("Asset Inventory"),
       enabled: Boolean(onOpenModule),
+      show: canEdit,
     },
     {
       icon: "♟",
       label: "Manage Users",
       action: () => onOpenModule("User & Team Management"),
       enabled: Boolean(onOpenModule),
+      show: role === "Admin",
     },
   ];
+  const actions = allActions.filter((item) => item.show !== false);
 
   return (
     <Panel title="Quick Actions">
@@ -396,6 +403,7 @@ function IncidentAssistance({
 }
 
 function IncidentSection({
+  role = "Viewer",
   search = "",
   onCreateIncident,
   onOpenModule,
@@ -426,6 +434,7 @@ function IncidentSection({
         />
 
         <QuickActions
+          role={role}
           onCreateIncident={onCreateIncident}
           onOpenModule={onOpenModule}
         />

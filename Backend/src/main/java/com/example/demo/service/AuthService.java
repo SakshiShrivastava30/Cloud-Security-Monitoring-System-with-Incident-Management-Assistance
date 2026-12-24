@@ -164,6 +164,11 @@ public class AuthService {
                     "Invalid email or password");
         }
 
+        if (Boolean.FALSE.equals(user.getActive())) {
+            throw new IllegalArgumentException(
+                    "This account has been deactivated. Contact an administrator.");
+        }
+
         String role = user.getRole();
 
         if (role == null || role.isBlank()) {

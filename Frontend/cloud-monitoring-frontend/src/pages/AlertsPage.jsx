@@ -14,7 +14,8 @@ const formatDate = (value) => {
 
 const upper = (value) => String(value || "").toUpperCase();
 
-export default function AlertsPage({ onOpenModule }) {
+export default function AlertsPage({ onOpenModule, role = "Viewer" }) {
+  const canEdit = role === "Admin" || role === "Analyst";
   const [alerts, setAlerts] = useState([]);
   const [stats, setStats] = useState({});
   const [incidentByAlert, setIncidentByAlert] = useState({});
@@ -227,7 +228,7 @@ export default function AlertsPage({ onOpenModule }) {
                           >
                             Guide
                           </button>
-                          {current === "NEW" && (
+                          {canEdit && current === "NEW" && (
                             <button
                               disabled={Boolean(actionLoading)}
                               onClick={() => performAction("acknowledge", alert.id)}
@@ -235,7 +236,7 @@ export default function AlertsPage({ onOpenModule }) {
                               {busy("acknowledge") ? "Updating..." : "Acknowledge"}
                             </button>
                           )}
-                          {current !== "RESOLVED" && (
+                          {canEdit && current !== "RESOLVED" && (
                             <button
                               disabled={Boolean(actionLoading)}
                               onClick={() => performAction("resolve", alert.id)}
@@ -247,7 +248,7 @@ export default function AlertsPage({ onOpenModule }) {
                             <span className="resolved-note">
                               Incident INC-{String(incidentId).padStart(3, "0")}
                             </span>
-                          ) : (
+                          ) : canEdit && (
                             <button
                               className="secondary-action"
                               disabled={Boolean(actionLoading)}

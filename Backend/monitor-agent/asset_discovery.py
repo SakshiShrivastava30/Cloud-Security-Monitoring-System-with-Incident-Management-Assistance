@@ -48,7 +48,7 @@ except ImportError:
     winreg = None
 
 IS_WINDOWS = platform.system() == "Windows"
-AGENT_VERSION = "1.0"
+AGENT_VERSION = "1.1"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "SystemMonitor"
 AGENT_ID_FILE = DATA_DIR / "agent_id.txt"
 REQUEST_TIMEOUT = 30
@@ -69,6 +69,7 @@ try { $o.smb1_enabled = [bool](Get-SmbServerConfiguration -ErrorAction Stop).Ena
 try { $g = Get-LocalUser -Name 'Guest' -ErrorAction Stop; $o.guest_enabled = [bool]$g.Enabled } catch {}
 try { $o.reboot_pending = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') } catch {}
 try { $b = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop; $o.bitlocker_system_drive = [string]$b.ProtectionStatus } catch {}
+try { $o.usb_devices = @(Get-PnpDevice -PresentOnly -ErrorAction Stop | Where-Object { $_.InstanceId -like 'USB\*' } | ForEach-Object { @{name=$_.FriendlyName; class=[string]$_.Class; manufacturer=$_.Manufacturer} }) } catch {}
 $o | ConvertTo-Json -Depth 5 -Compress
 """
 
@@ -222,12 +223,79 @@ def _run_windows_checks():
         return {}
 
 
+# Plumbing that every USB controller shows; not useful in a device list.
+_USB_NOISE = ("root hub", "host controller", "composite device", "generic usb hub", "usb hub")
+
+
+def _usb_devices(checks):
+    """Devices plugged in right now (keyboard, mouse, pendrive, phone...), Windows only."""
+    devices, seen = [], set()
+    raw = checks.pop("usb_devices", None) or []
+    if isinstance(raw, dict):  # PowerShell sends a lone device as an object
+        raw = [raw]
+    for d in raw:
+        if not isinstance(d, dict):
+            continue
+        name = (d.get("name") or "").strip()
+        if not name or any(n in name.lower() for n in _USB_NOISE):
+            continue
+        key = (name, d.get("class"))
+        if key in seen:
+            continue
+        seen.add(key)
+        devices.append({"name": name, "class": d.get("class") or "", "manufacturer": d.get("manufacturer") or ""})
+    return sorted(devices, key=lambda x: (x["class"], x["name"]))[:50]
+
+
+# Ports that should not normally be reachable from the network.
+# port: (severity, service, recommendation)
+RISKY_PORTS = {
+    21: ("HIGH", "FTP", "FTP sends passwords in clear text. Stop the FTP service or use SFTP."),
+    23: ("HIGH", "Telnet", "Telnet sends everything in clear text. Disable it and use SSH."),
+    5900: ("HIGH", "VNC", "Remote screen access. Stop VNC or allow it only through a VPN."),
+    3389: ("MEDIUM", "Remote Desktop", "Allow RDP only through a VPN, or turn it off."),
+    445: ("LOW", "SMB file sharing", "Normal on Windows; make sure the firewall blocks it on public networks."),
+    139: ("LOW", "NetBIOS", "Legacy file sharing; disable NetBIOS over TCP/IP if not needed."),
+    1433: ("MEDIUM", "SQL Server", "Database open to the network; bind it to localhost or firewall it."),
+    3306: ("MEDIUM", "MySQL", "Database open to the network; bind it to localhost or firewall it."),
+    5432: ("MEDIUM", "PostgreSQL", "Database open to the network; set listen_addresses = 'localhost' or firewall it."),
+    27017: ("MEDIUM", "MongoDB", "Database open to the network; bind it to localhost or firewall it."),
+    6379: ("MEDIUM", "Redis", "Redis open to the network; bind it to localhost and set a password."),
+}
+_LOCAL_ONLY = ("127.", "::1", "localhost")
+
+
+def _listening_ports():
+    """TCP ports this computer is listening on (read-only, uses psutil)."""
+    if not psutil:
+        return []
+    try:
+        conns = psutil.net_connections(kind="tcp")
+    except (psutil.AccessDenied, OSError):
+        return []
+    found = {}
+    for c in conns:
+        if c.status != psutil.CONN_LISTEN or not c.laddr:
+            continue
+        ip, port = c.laddr.ip, c.laddr.port
+        network = not ip.startswith(_LOCAL_ONLY)
+        entry = found.setdefault(port, {"port": port, "address": ip, "network": network, "process": ""})
+        if network and not entry["network"]:
+            entry.update(address=ip, network=True)
+        if not entry["process"] and c.pid:
+            try:
+                entry["process"] = psutil.Process(c.pid).name()
+            except (psutil.Error, OSError):
+                pass
+    return sorted(found.values(), key=lambda e: e["port"])[:200]
+
+
 def _finding(check, severity, title, recommendation):
     return {"check": check, "severity": severity, "title": title,
             "recommendation": recommendation}
 
 
-def _vulnerabilities(checks, disks):
+def _vulnerabilities(checks, disks, ports=()):
     """Turn the read-only checks into a list of weaknesses. This is a basic
     configuration review, not a full CVE vulnerability scan."""
     found = []
@@ -278,6 +346,15 @@ def _vulnerabilities(checks, disks):
             found.append(_finding(f"disk_full_{disk['mount']}", "LOW",
                                   f"Drive {disk['mount']} is {disk['used_percent']}% full",
                                   "Free up disk space; full disks stop logging and updates."))
+    rdp_reported = any(f["check"] == "rdp_enabled" for f in found)
+    for p in ports:
+        rule = RISKY_PORTS.get(p["port"])
+        if not rule or not p["network"] or (p["port"] == 3389 and rdp_reported):
+            continue
+        severity, service, advice = rule
+        who = f" ({p['process']})" if p.get("process") else ""
+        found.append(_finding(f"open_port_{p['port']}", severity,
+                              f"Port {p['port']} {service} is open to the network{who}", advice))
     return found
 
 
@@ -320,7 +397,9 @@ def collect_asset():
         os_version = platform.version()
 
     memory = psutil.virtual_memory() if psutil else None
-    findings = _vulnerabilities(checks, disks)
+    usb = _usb_devices(checks)
+    ports = _listening_ports()
+    findings = _vulnerabilities(checks, disks, ports)
 
     return {
         "agentId": get_agent_id(),
@@ -349,6 +428,8 @@ def collect_asset():
         "latestHotfix": hotfix or None,
         "vulnerabilities": findings,
         "securityChecks": checks,
+        "usbDevices": usb,
+        "listeningPorts": ports,
         "collectedAt": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -386,6 +467,19 @@ def send_asset(report, api_key):
         return False, f"Asset report: HTTP {error.code}: {body}"
     except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
         return False, f"Asset report: backend unreachable ({getattr(error, 'reason', error)})"
+
+
+def scan_requested(api_key):
+    """True when someone pressed "Start scan" in the dashboard. Never raises."""
+    from urllib.parse import urlencode
+    url = asset_api_url().replace("/assets/report", "/assets/pending-scan")
+    request = urllib.request.Request(f"{url}?{urlencode({'agentId': get_agent_id()})}",
+                                     headers={"X-Agent-Key": api_key}, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return bool(json.loads(response.read().decode("utf-8") or "{}").get("scan"))
+    except Exception:
+        return False
 
 
 def report_asset(api_key):

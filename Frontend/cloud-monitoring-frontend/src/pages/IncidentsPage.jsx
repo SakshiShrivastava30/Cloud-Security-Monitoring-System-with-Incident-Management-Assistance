@@ -33,7 +33,8 @@ const formatDate = (value) => {
 
 const incidentCode = (id) => `INC-${String(id).padStart(3, "0")}`;
 
-export default function IncidentsPage({ onOpenModule }) {
+export default function IncidentsPage({ onOpenModule, role = "Viewer" }) {
+  const canEdit = role === "Admin" || role === "Analyst";
   const [incidents, setIncidents] = useState([]);
   const [guideFor, setGuideFor] = useState(null);
   const [assignees, setAssignees] = useState([]);
@@ -226,15 +227,17 @@ export default function IncidentsPage({ onOpenModule }) {
           <button className="refresh-btn" onClick={loadIncidents}>
             ↻ Refresh
           </button>
-          <button
-            className="refresh-btn"
-            onClick={() => {
-              setError("");
-              setShowForm(!showForm);
-            }}
-          >
-            {showForm ? "✕ Cancel" : "+ Add Incident"}
-          </button>
+          {canEdit && (
+            <button
+              className="refresh-btn"
+              onClick={() => {
+                setError("");
+                setShowForm(!showForm);
+              }}
+            >
+              {showForm ? "✕ Cancel" : "+ Add Incident"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -386,7 +389,7 @@ export default function IncidentsPage({ onOpenModule }) {
                     </div>
                   )}
 
-                  {!isFinal && (
+                  {canEdit && !isFinal && (
                     <div className="incident-controls">
                       <label>Assign analyst</label>
                       <div className="inline-control">
@@ -453,7 +456,7 @@ export default function IncidentsPage({ onOpenModule }) {
                       <p><strong>Resolved at:</strong> {formatDate(incident.resolvedAt)}</p>
                       <p><strong>Resolved by:</strong> {personName(incident.resolvedByUserId, "System")}</p>
                       <p><strong>Notes:</strong> {incident.resolutionNotes || "No resolution notes recorded."}</p>
-                      {incident.status === "RESOLVED" && (
+                      {canEdit && incident.status === "RESOLVED" && (
                         <div className="action-group" style={{ marginTop: 8 }}>
                           <button disabled={saving} onClick={() => changeStatus(incident.id, "CLOSED")}>
                             Close

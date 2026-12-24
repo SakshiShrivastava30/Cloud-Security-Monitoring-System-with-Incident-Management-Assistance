@@ -1189,3 +1189,50 @@
   font-size: 12px;
   margin: 8px 0 0;
 }
+
+/* Open ports and USB devices in asset details */
+.asset-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.asset-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #e2e8f0;
+  background: #172438;
+  border: 1px solid #24364f;
+}
+
+.asset-device-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.asset-device-list li {
+  padding: 9px 12px;
+  background: #172438;
+  border-radius: 7px;
+}
+
+.asset-device-list strong {
+  display: block;
+  color: #e2e8f0;
+  font-size: 13px;
+}
+
+.asset-device-list small {
+  display: block;
+  color: #94a3b8;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.asset-details-section .asset-subheading {
+  margin-top: 18px;
+}

@@ -12,7 +12,11 @@ import java.time.OffsetDateTime;
         name = "monitor_events",
         // Speeds up "newest first" lists and dashboard time charts.
         // Created automatically with ddl-auto=update; existing rows are untouched.
-        indexes = @Index(name = "idx_monitor_events_event_time", columnList = "event_time")
+        // The second index serves the per-asset USB device history.
+        indexes = {
+                @Index(name = "idx_monitor_events_event_time", columnList = "event_time"),
+                @Index(name = "idx_monitor_events_agent_type", columnList = "agent_id, event_type")
+        }
 )
 @Getter
 @Setter
