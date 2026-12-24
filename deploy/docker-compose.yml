@@ -1,0 +1,54 @@
+# The whole system on one server: HTTPS proxy -> app -> database.
+# Values come from deploy/.env, which setup.sh creates on the server.
+name: cloudmonitor
+
+services:
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${SITE_ADDRESS} --to app:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - app
+
+  app:
+    build: ..
+    image: cloudmonitor-app
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/cloud_security_monitoring
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      # The proxy handles HTTPS and passes on the visitor's address.
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      JWT_SECRET: ${JWT_SECRET}
+      MONITOR_AGENT_API_KEY: ${MONITOR_AGENT_API_KEY}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      # Anyone can reach a public site, so Admins create the accounts.
+      ALLOW_SELF_REGISTRATION: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cloud_security_monitoring
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cloud_security_monitoring"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  caddy-data:
+  db-data:

@@ -5,6 +5,7 @@ import com.example.demo.entity.UserSettings;
 import com.example.demo.repository.SystemSettingRepository;
 import com.example.demo.repository.UserSettingsRepository;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,11 +41,16 @@ public class SettingsService {
             ALLOW_SELF_REGISTRATION, "true",
             NOTIFICATION_RETENTION_DAYS, "30");
 
+    /** Used until an Admin saves the setting. ALLOW_SELF_REGISTRATION=false closes sign-up on public servers. */
+    private final boolean selfRegistrationDefault;
+
     private final UserSettingsRepository userSettingsRepository;
     private final SystemSettingRepository systemSettingRepository;
 
     public SettingsService(UserSettingsRepository userSettingsRepository,
-                           SystemSettingRepository systemSettingRepository) {
+                           SystemSettingRepository systemSettingRepository,
+                           @Value("${allow.self.registration:true}") boolean selfRegistrationDefault) {
+        this.selfRegistrationDefault = selfRegistrationDefault;
         this.userSettingsRepository = userSettingsRepository;
         this.systemSettingRepository = systemSettingRepository;
     }
@@ -161,7 +167,9 @@ public class SettingsService {
     private String raw(String key) {
         return systemSettingRepository.findById(key)
                 .map(SystemSetting::getValue)
-                .orElse(DEFAULTS.get(key));
+                .orElseGet(() -> ALLOW_SELF_REGISTRATION.equals(key)
+                        ? String.valueOf(selfRegistrationDefault)
+                        : DEFAULTS.get(key));
     }
 
     private void put(String key, String value, String actorEmail) {

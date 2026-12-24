@@ -9,7 +9,7 @@ import AssetDetails from "../components/asset-inventory/AssetDetails";
 import AddAssetModal from "../components/asset-inventory/AddAssetModal";
 
 const API_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
 // Common API request function
 async function apiRequest(endpoint, options = {}) {
