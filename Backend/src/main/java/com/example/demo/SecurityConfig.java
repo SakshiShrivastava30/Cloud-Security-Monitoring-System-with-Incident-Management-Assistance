@@ -62,6 +62,11 @@ public class SecurityConfig {
 
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
+                // Dashboard files, when the backend also serves the frontend (deployed build).
+                // They hold no data: everything shown still comes from the protected APIs.
+                .requestMatchers(HttpMethod.GET,
+                    "/", "/index.html", "/favicon.svg", "/assets/**").permitAll()
+
                 // Authentication APIs
                 .requestMatchers("/api/auth/**").permitAll()
 
@@ -74,6 +79,7 @@ public class SecurityConfig {
                     "/api/monitor/events/batch",
                     "/api/monitor/assets/report"
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/monitor/assets/pending-scan").permitAll()
 
                 // Monitoring Dashboard: JWT required
                 .requestMatchers(

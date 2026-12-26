@@ -15,5 +15,8 @@ public interface AssetRepository extends JpaRepository<Asset, String> {
 
     // A manually added asset with the same hostname and no agent yet
     Optional<Asset> findFirstByAgentIdIsNullAndNameIgnoreCase(String name);
+
+    // Assets that have a monitoring agent (for "Start scan")
+    java.util.List<Asset> findByAgentIdIsNotNull();
 }
 

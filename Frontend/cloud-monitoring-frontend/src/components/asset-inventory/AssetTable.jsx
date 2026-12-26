@@ -131,6 +131,7 @@ function AssetTable({
                           ◉
                         </button>
 
+                        {onEditAsset && (
                         <button
                           type="button"
                           title="Edit asset"
@@ -139,7 +140,9 @@ function AssetTable({
                         >
                           ✎
                         </button>
+                        )}
 
+                        {onDeleteAsset && (
                         <button
                           type="button"
                           title="Delete asset"
@@ -148,6 +151,7 @@ function AssetTable({
                         >
                           🗑
                         </button>
+                        )}
                       </div>
                     </td>
                   </tr>

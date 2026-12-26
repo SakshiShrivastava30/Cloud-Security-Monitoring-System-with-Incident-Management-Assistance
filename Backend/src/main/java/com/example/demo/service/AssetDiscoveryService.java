@@ -32,9 +32,12 @@ public class AssetDiscoveryService {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final AssetRepository assetRepository;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
-    public AssetDiscoveryService(AssetRepository assetRepository) {
+    public AssetDiscoveryService(AssetRepository assetRepository,
+                                 org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
         this.assetRepository = assetRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     public record AssetReport(
@@ -63,6 +66,8 @@ public class AssetDiscoveryService {
             Map<String, Object> latestHotfix,
             List<Map<String, Object>> vulnerabilities,
             Map<String, Object> securityChecks,
+            List<Map<String, Object>> usbDevices,
+            List<Map<String, Object>> listeningPorts,
             String collectedAt) {
     }
 
@@ -140,16 +145,82 @@ public class AssetDiscoveryService {
                 "bootTime", report.bootTime() == null ? "" : report.bootTime(),
                 "latestHotfix", report.latestHotfix() == null ? Map.of() : report.latestHotfix(),
                 "securityChecks", report.securityChecks() == null ? Map.of() : report.securityChecks(),
+                "usbDevices", report.usbDevices() == null ? List.of() : report.usbDevices(),
+                "listeningPorts", report.listeningPorts() == null ? List.of() : report.listeningPorts(),
                 "collectedAt", report.collectedAt() == null ? "" : report.collectedAt())));
 
         asset.setLastSeen(now);
         asset.setLastDiscoveredAt(now);
+        asset.setScanRequestedAt(null); // a fresh report answers any pending "Start scan"
 
         Asset saved = assetRepository.saveAndFlush(asset);
         if (created) {
             log.info("Asset discovery: new asset {} for agent {} ({})", saved.getId(), agentId, saved.getHostname());
         }
         return new DiscoveryResult(saved.getId(), created);
+    }
+
+    /** "Start scan": ask every agent-discovered asset for a fresh report. */
+    public Map<String, Object> requestScan() {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime onlineSince = now.minusMinutes(30);
+        List<Asset> agents = assetRepository.findByAgentIdIsNotNull();
+        int online = 0;
+        for (Asset asset : agents) {
+            asset.setScanRequestedAt(now);
+            if (asset.getLastSeen() != null && asset.getLastSeen().isAfter(onlineSince)) {
+                online++;
+            }
+        }
+        assetRepository.saveAll(agents);
+        return Map.of("requestedAt", now.toString(), "agents", agents.size(), "online", online);
+    }
+
+    /** Polled by the agent: should it send a fresh report now? */
+    public boolean isScanPending(String agentId) {
+        return assetRepository.findByAgentId(agentId)
+                .map(a -> a.getScanRequestedAt() != null)
+                .orElse(false);
+    }
+
+    /** USB and removable-drive activity seen by this asset's agent, newest first. */
+    public List<Map<String, Object>> deviceHistory(String assetId, int limit) {
+        Asset asset = assetRepository.findById(assetId).orElse(null);
+        if (asset == null || asset.getAgentId() == null) {
+            return List.of();
+        }
+        return jdbcTemplate.query("""
+                SELECT id, event_time, event_type, file_path, details_json FROM monitor_events
+                WHERE agent_id = ? AND event_type IN ('usb_device_connected', 'usb_device_disconnected',
+                      'removable_volume_detected', 'removable_volume_removed', 'removable_volume_scan_completed')
+                ORDER BY event_time DESC, id DESC LIMIT ?""",
+                (rs, i) -> {
+                    Map<String, Object> details = parseMap(rs.getString("details_json"));
+                    Map<String, Object> row = new java.util.LinkedHashMap<>();
+                    java.sql.Timestamp at = rs.getTimestamp("event_time");
+                    row.put("time", at == null ? null : at.toInstant().toString());
+                    row.put("type", rs.getString("event_type"));
+                    Object name = details.getOrDefault("name", details.get("label"));
+                    row.put("name", name != null ? name : rs.getString("file_path"));
+                    row.put("deviceClass", details.get("class"));
+                    row.put("manufacturer", details.get("manufacturer"));
+                    row.put("drive", details.getOrDefault("drive", rs.getString("file_path")));
+                    return row;
+                },
+                asset.getAgentId(), Math.max(1, Math.min(limit, 200)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> parseMap(String json) {
+        if (json == null || json.isBlank()) {
+            return Map.of();
+        }
+        try {
+            Object value = JSON.readValue(json, Map.class);
+            return value instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+        } catch (RuntimeException e) {
+            return Map.of();
+        }
     }
 
     private static String toJson(Object value) {

@@ -1,6 +1,6 @@
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
 function getToken() {
   return (
@@ -211,6 +211,24 @@ export const securityApi = {
       method: "POST",
       body: JSON.stringify(action),
     }),
+
+  updatePlaybookAction: (playbookId, actionId, action) =>
+    apiRequest(`/api/playbooks/${playbookId}/actions/${actionId}`, {
+      method: "PUT",
+      body: JSON.stringify(action),
+    }),
+
+  deletePlaybookAction: (playbookId, actionId) =>
+    apiRequest(`/api/playbooks/${playbookId}/actions/${actionId}`, {
+      method: "DELETE",
+    }),
+
+  // Vulnerability Scanner "Start scan" and per-asset USB history
+  requestScan: () =>
+    apiRequest("/api/monitor/assets/scan-request", { method: "POST" }),
+
+  getAssetDevices: (assetId) =>
+    apiRequest(`/api/monitor/assets/${encodeURIComponent(assetId)}/devices`),
 
   executePlaybook: (playbookId, incidentId) =>
     apiRequest(

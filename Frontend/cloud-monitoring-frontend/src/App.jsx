@@ -190,6 +190,7 @@ function App() {
               />
 
               <IncidentSection
+                role={role}
                 search={search}
                 onCreateIncident={handleCreateIncident}
                 onOpenModule={handleOpenModule}
@@ -201,19 +202,19 @@ function App() {
           {/* ASSET INVENTORY */}
 
           {activeModule === "Asset Inventory" && (
-            <AssetInventoryPage />
+            <AssetInventoryPage role={role} />
           )}
 
           {/* ALERT ENGINE */}
 
           {activeModule === "Alert Engine" && (
-            <AlertsPage onOpenModule={handleOpenModule} />
+            <AlertsPage role={role} onOpenModule={handleOpenModule} />
           )}
 
           {/* INCIDENT MANAGEMENT */}
 
           {activeModule === "Incident Management" && (
-            <IncidentsPage onOpenModule={handleOpenModule} />
+            <IncidentsPage role={role} onOpenModule={handleOpenModule} />
           )}
 
           {/* PLAYBOOK AUTOMATION */}
@@ -226,7 +227,7 @@ function App() {
 
           {activeModule === "Log Management (SIEM)" && <LogManagement />}
 
-          {activeModule === "Vulnerability Scanner" && <VulnerabilityScanner />}
+          {activeModule === "Vulnerability Scanner" && <VulnerabilityScanner role={role} />}
 
           {/* HONEYPOT MONITORING */}
 

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useDashboardSummary } from "../hooks/useDashboardSummary";
 
 const API =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
 function DashboardStats({ onOpenModule }) {
   const { summary } = useDashboardSummary(24);

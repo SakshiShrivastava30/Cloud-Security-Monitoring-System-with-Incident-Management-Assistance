@@ -203,7 +203,7 @@ public class DashboardController {
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST', 'VIEWER')")
     public List<Map<String, Object>> assignees() {
         return jdbc.queryForList("""
-                SELECT id, name, UPPER(role) AS role
+                SELECT id, name, email, UPPER(role) AS role
                 FROM users
                 WHERE active = true AND UPPER(role) IN ('ADMIN', 'ANALYST')
                 ORDER BY name

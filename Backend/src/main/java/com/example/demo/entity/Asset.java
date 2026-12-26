@@ -81,6 +81,11 @@ public class Asset {
     @Column(columnDefinition = "TEXT")
     private String discoveryDetails;
 
+    // Set when someone presses "Start scan"; the agent sees it, sends a fresh
+    // report, and the report clears it.
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private LocalDateTime scanRequestedAt;
+
 
     public Asset() {
     }
@@ -220,5 +225,8 @@ public class Asset {
 
     public String getDiscoveryDetails() { return discoveryDetails; }
     public void setDiscoveryDetails(String discoveryDetails) { this.discoveryDetails = discoveryDetails; }
+
+    public LocalDateTime getScanRequestedAt() { return scanRequestedAt; }
+    public void setScanRequestedAt(LocalDateTime scanRequestedAt) { this.scanRequestedAt = scanRequestedAt; }
 
 }

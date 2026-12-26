@@ -100,3 +100,75 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Step types */
+.playbook-step-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.playbook-step-row strong {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.playbook-step-type {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #67e8f9;
+  background: rgba(8, 214, 245, 0.1);
+}
+
+.playbook-step-buttons {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.playbook-step-edit {
+  display: grid;
+  gap: 8px;
+}
+
+.playbook-step-edit label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.playbook-step-edit select,
+.playbook-step-edit textarea {
+  width: 100%;
+  padding: 8px;
+  background: #0b1426;
+  color: #e5e7eb;
+  border: 1px solid #35445f;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: #67e8f9;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0;
+}
+
+.link-btn.danger {
+  color: #fb7185;
+}
+
+.status-pill.skipped {
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+}

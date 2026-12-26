@@ -41,4 +41,26 @@ public class PlaybookActionController {
 
         return actionService.getActions(playbookId);
     }
+
+    // Change a step's type or text
+    @PutMapping("/{actionId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
+    public PlaybookAction updateAction(
+            @PathVariable Long playbookId,
+            @PathVariable Long actionId,
+            @RequestBody PlaybookAction action) {
+
+        return actionService.updateAction(playbookId, actionId, action);
+    }
+
+    // Remove a step that has never run
+    @DeleteMapping("/{actionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
+    public void deleteAction(
+            @PathVariable Long playbookId,
+            @PathVariable Long actionId) {
+
+        actionService.deleteAction(playbookId, actionId);
+    }
 }

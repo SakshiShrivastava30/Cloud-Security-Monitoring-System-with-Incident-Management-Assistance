@@ -9,7 +9,7 @@ import AssetDetails from "../components/asset-inventory/AssetDetails";
 import AddAssetModal from "../components/asset-inventory/AddAssetModal";
 
 const API_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
 // Common API request function
 async function apiRequest(endpoint, options = {}) {
@@ -74,7 +74,8 @@ async function apiRequest(endpoint, options = {}) {
   }
 }
 
-function AssetInventoryPage() {
+function AssetInventoryPage({ role = "Viewer" }) {
+  const canEdit = role === "Admin" || role === "Analyst";
   const [assets, setAssets] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -287,13 +288,15 @@ function AssetInventoryPage() {
           </p>
         </div>
 
-        <button
-          className="asset-add-button"
-          onClick={handleAddAsset}
-        >
-          <span>+</span>
-          Add New Asset
-        </button>
+        {canEdit && (
+          <button
+            className="asset-add-button"
+            onClick={handleAddAsset}
+          >
+            <span>+</span>
+            Add New Asset
+          </button>
+        )}
       </div>
 
       {/* Loading State */}
@@ -339,14 +342,14 @@ function AssetInventoryPage() {
           <AssetTable
             assets={filteredAssets}
             onViewAsset={handleViewAsset}
-            onEditAsset={handleEditAsset}
-            onDeleteAsset={handleDeleteAsset}
+            onEditAsset={canEdit ? handleEditAsset : null}
+            onDeleteAsset={canEdit ? handleDeleteAsset : null}
           />
 
           <AssetDetails
             asset={selectedAsset}
             onClose={() => setSelectedAsset(null)}
-            onEdit={handleEditAsset}
+            onEdit={canEdit ? handleEditAsset : null}
           />
         </>
       )}
