@@ -37,6 +37,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from agent_tls import https_context
+
 try:
     import psutil
 except ImportError:  # the monitor already needs psutil, but stay safe
@@ -454,7 +456,8 @@ def send_asset(report, api_key):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT,
+                                    context=https_context()) as response:
             result = json.loads(response.read().decode("utf-8") or "{}")
         action = "created" if result.get("created") else "updated"
         return True, (f"Asset {result.get('assetId')} {action} "
@@ -476,7 +479,8 @@ def scan_requested(api_key):
     request = urllib.request.Request(f"{url}?{urlencode({'agentId': get_agent_id()})}",
                                      headers={"X-Agent-Key": api_key}, method="GET")
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with urllib.request.urlopen(request, timeout=10,
+                                    context=https_context()) as response:
             return bool(json.loads(response.read().decode("utf-8") or "{}").get("scan"))
     except Exception:
         return False

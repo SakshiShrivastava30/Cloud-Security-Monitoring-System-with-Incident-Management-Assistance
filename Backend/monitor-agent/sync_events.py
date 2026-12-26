@@ -38,6 +38,8 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+from agent_tls import https_context
+
 API_URL = os.environ.get(
     "MONITOR_API_URL", "http://localhost:8080/api/monitor/events/batch"
 )
@@ -154,7 +156,8 @@ def post_batch(events, api_key):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT,
+                                    context=https_context()) as response:
             result = json.loads(response.read().decode("utf-8"))
         return True, (
             f"inserted={result.get('inserted', 0)}, "
